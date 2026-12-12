@@ -41,7 +41,7 @@ By the way, here are also some tricks for better signal emitting and async waiti
 EmitSignalTimeout();
 
 // equivalent to ToSignal(this, SignalName.Timeout)
-TimeoutAsync();
+ToSignalTimeout();
 ```
 
 ### `TweenExtensions` for `C#`
