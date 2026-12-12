@@ -46,6 +46,8 @@ namespace GodotTools
 
         private Button _bottomPanelBtn;
         private Button _toolBarBuildButton;
+        private Button _toolBarReloadButton;
+        private Button _toolBarRunWithoutBuildButton;
 
         // TODO Use WeakReference once we have proper serialization.
         private WeakRef _exportPluginWeak;
@@ -120,6 +122,8 @@ namespace GodotTools
         {
             MSBuildPanel.Open();
             _toolBarBuildButton.Show();
+            _toolBarReloadButton.Show();
+            _toolBarRunWithoutBuildButton.Show();
         }
 
         private void _MenuOptionPressed(long id)
@@ -154,6 +158,31 @@ namespace GodotTools
             Instance.MSBuildPanel.BuildProject();
         }
 
+        private void ReloadProjectPressed()
+        {
+            if (!File.Exists(GodotSharpDirs.ProjectCsProjPath))
+                return; // No project to reload.
+
+            Instance.MSBuildPanel.ReloadProject();
+        }
+
+        private void RunProjectWithoutBuildPressed()
+        {
+            if (!File.Exists(GodotSharpDirs.ProjectCsProjPath))
+                return; // No C# project to run.
+
+            bool previousSkipBuildBeforePlaying = SkipBuildBeforePlaying;
+            SkipBuildBeforePlaying = true;
+            try
+            {
+                Internal.EditorRunPlay();
+            }
+            finally
+            {
+                SkipBuildBeforePlaying = previousSkipBuildBeforePlaying;
+            }
+        }
+
         private enum MenuOptions
         {
             CreateSln,
@@ -180,9 +209,29 @@ namespace GodotTools
             "code", "code-oss", "vscode", "vscode-oss", "visual-studio-code", "visual-studio-code-oss", "codium"
         };
 
-        [UsedImplicitly]
+        private static string? ResolveScriptFilePath(Script script)
+        {
+            string resourcePath = script.ResourcePath;
+            if (resourcePath.StartsWith("csharp://", StringComparison.Ordinal))
+            {
+                string? sourceFile = Godot.Bridge.ScriptManagerBridge.GetSourceFilePath(resourcePath);
+                if (sourceFile != null && File.Exists(sourceFile))
+                    return sourceFile;
+                return null;
+            }
+            return ProjectSettings.GlobalizePath(resourcePath);
+        }
+
         public Error OpenInExternalEditor(Script script, int line, int col)
         {
+            string? resolvedFilePath = ResolveScriptFilePath(script);
+            if (resolvedFilePath == null)
+            {
+                GD.PushWarning($"Cannot open script: source file not available for '{script.ResourcePath}'. " +
+                               "This script is from a compiled assembly (e.g. NuGet package) with no source on disk.");
+                return Error.Ok;
+            }
+
             var editorId = _editorSettings.GetSetting(Settings.ExternalEditor).As<ExternalEditorId>();
 
             switch (editorId)
@@ -192,7 +241,7 @@ namespace GodotTools
                     return Error.Unavailable;
                 case ExternalEditorId.CustomEditor:
                 {
-                    string file = ProjectSettings.GlobalizePath(script.ResourcePath);
+                    string file = resolvedFilePath;
                     string project = ProjectSettings.GlobalizePath("res://");
                     // Since ProjectSettings.GlobalizePath replaces only "res:/", leaving a trailing slash, it is removed here.
                     project = project[..^1];
@@ -256,7 +305,7 @@ namespace GodotTools
                 }
                 case ExternalEditorId.VisualStudio:
                 {
-                    string scriptPath = ProjectSettings.GlobalizePath(script.ResourcePath);
+                    string scriptPath = resolvedFilePath;
 
                     var args = new List<string>
                     {
@@ -288,13 +337,13 @@ namespace GodotTools
                 case ExternalEditorId.Rider:
                 case ExternalEditorId.Fleet:
                 {
-                    string scriptPath = ProjectSettings.GlobalizePath(script.ResourcePath);
+                    string scriptPath = resolvedFilePath;
                     RiderPathManager.OpenFile(editorId, GodotSharpDirs.ProjectSlnPath, scriptPath, line + 1, col);
                     return Error.Ok;
                 }
                 case ExternalEditorId.MonoDevelop:
                 {
-                    string scriptPath = ProjectSettings.GlobalizePath(script.ResourcePath);
+                    string scriptPath = resolvedFilePath;
 
                     GodotIdeManager.LaunchIdeAsync().ContinueWith(launchTask =>
                     {
@@ -366,7 +415,7 @@ namespace GodotTools
 
                     args.Add(Path.GetDirectoryName(GodotSharpDirs.ProjectSlnPath)!);
 
-                    string scriptPath = ProjectSettings.GlobalizePath(script.ResourcePath);
+                    string scriptPath = resolvedFilePath;
 
                     if (line >= 0)
                     {
@@ -535,6 +584,37 @@ namespace GodotTools
 
             EditorInterface.Singleton.GetCommandPalette().AddCommand("Build C# project".TTR(), "dotnet/build_solution", Callable.From(BuildProjectPressed), _toolBarBuildButton.Shortcut.GetAsText());
 
+            _toolBarReloadButton = new Button
+            {
+                Flat = false,
+                Icon = EditorInterface.Singleton.GetEditorTheme().GetIcon("BuildCSharp", "EditorIcons"),
+                Modulate = new Color(1.0f, 0.9f, 0.55f),
+                FocusMode = Control.FocusModeEnum.None,
+                TooltipText = "Reload C# assemblies without building".TTR(),
+                ThemeTypeVariation = "RunBarButton",
+            };
+            _toolBarReloadButton.Pressed += ReloadProjectPressed;
+            Internal.EditorPlugin_AddControlToEditorRunBar(_toolBarReloadButton);
+            _toolBarReloadButton.GetParent().MoveChild(_toolBarReloadButton, 1);
+
+            EditorInterface.Singleton.GetCommandPalette().AddCommand("Reload C# assemblies".TTR(), "dotnet/reload_assemblies", Callable.From(ReloadProjectPressed), "");
+
+            _toolBarRunWithoutBuildButton = new Button
+            {
+                Flat = false,
+                Icon = EditorInterface.Singleton.GetEditorTheme().GetIcon("MainPlay", "EditorIcons"),
+                Modulate = new Color(1.0f, 0.9f, 0.55f),
+                FocusMode = Control.FocusModeEnum.None,
+                TooltipText = "Run or restart the project without building C#".TTR(),
+                ThemeTypeVariation = "RunBarButton",
+            };
+            _toolBarRunWithoutBuildButton.Pressed += RunProjectWithoutBuildPressed;
+            Internal.EditorPlugin_AddControlToEditorRunBar(_toolBarRunWithoutBuildButton);
+            Internal.EditorRunBar_SetRunWithoutBuildButton(_toolBarRunWithoutBuildButton);
+            _toolBarRunWithoutBuildButton.GetParent().MoveChild(_toolBarRunWithoutBuildButton, 2);
+
+            EditorInterface.Singleton.GetCommandPalette().AddCommand("Run or restart project without building".TTR(), "editor/run_project_without_building", Callable.From(RunProjectWithoutBuildPressed), "");
+
             if (File.Exists(GodotSharpDirs.ProjectCsProjPath))
             {
                 ApplyNecessaryChangesToSolution();
@@ -543,6 +623,8 @@ namespace GodotTools
             {
                 MSBuildPanel.Close();
                 _toolBarBuildButton.Hide();
+                _toolBarReloadButton.Hide();
+                _toolBarRunWithoutBuildButton.Hide();
             }
             _menuPopup.AddItem("Create C# solution".TTR(), (int)MenuOptions.CreateSln);
 

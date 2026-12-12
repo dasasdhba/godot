@@ -5,11 +5,16 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using System.Runtime.Serialization;
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
 using Godot.NativeInterop;
 
 namespace Godot.Bridge
@@ -20,6 +25,8 @@ namespace Godot.Bridge
         private static ConcurrentDictionary<AssemblyLoadContext, ConcurrentDictionary<Type, byte>>
             _alcData = new();
 
+        private static readonly ConcurrentDictionary<string, string> _sourceFilePaths = new();
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void OnAlcUnloading(AssemblyLoadContext alc)
         {
@@ -27,13 +34,21 @@ namespace Godot.Bridge
             {
                 foreach (var type in typesInAlc.Keys)
                 {
+                    _pathTypeBiMap.TryGetScriptPath(type, out string? scriptPath);
+
                     if (_scriptTypeBiMap.RemoveByScriptType(type, out IntPtr scriptPtr) &&
-                        (!_pathTypeBiMap.TryGetScriptPath(type, out string? scriptPath) ||
+                        (scriptPath == null ||
                          scriptPath.StartsWith("csharp://", StringComparison.Ordinal)))
                     {
                         // For scripts without a path, we need to keep the class qualified name for reloading
                         _scriptDataForReload.TryAdd(scriptPtr,
                             (type.Assembly.GetName().Name, type.FullName ?? type.ToString()));
+                    }
+
+                    // Clean up source file path mappings for this type's script path.
+                    if (scriptPath != null)
+                    {
+                        _sourceFilePaths.TryRemove(scriptPath, out _);
                     }
 
                     _pathTypeBiMap.RemoveByScriptType(type);
@@ -73,6 +88,9 @@ namespace Godot.Bridge
 
         private static ConcurrentDictionary<IntPtr, (string? assemblyName, string classFullName)>
             _scriptDataForReload = new();
+
+        private const string AssemblyRemapSetting = "dotnet/project/assembly_remap";
+        private const string AssemblyListSetting = "dotnet/project/assembly_list";
 
         [UnmanagedCallersOnly]
         internal static void FrameCallback()
@@ -158,7 +176,6 @@ namespace Godot.Bridge
                 obj.NativePtr = godotObject;
 
                 _ = ctor.Invoke(obj, invokeParams);
-
 
                 return godot_bool.True;
             }
@@ -297,11 +314,351 @@ namespace Godot.Bridge
             }
         }
 
+        /// <summary>
+        /// Looks up Godot script types in direct project dependencies. In editor/debug runs,
+        /// this reads the main C# project file and stores successfully loaded assemblies in
+        /// project settings. Exported games use the stored list because the project file isn't
+        /// available there.
+        /// </summary>
+        public static unsafe void LookupScriptsInReferencedAssemblies(Assembly mainAssembly,
+            string? assemblyPath = null)
+        {
+            var mainAssemblyName = mainAssembly.GetName().Name ?? string.Empty;
+            var alc = AssemblyLoadContext.GetLoadContext(mainAssembly);
+            if (alc == null)
+                return;
+
+            string effectivePath = assemblyPath ?? mainAssembly.Location;
+            if (string.IsNullOrEmpty(effectivePath))
+            {
+                string baseDir = AppContext.BaseDirectory;
+                string candidate = Path.Combine(baseDir, (mainAssembly.GetName().Name ?? "project") + ".dll");
+                if (File.Exists(candidate))
+                    effectivePath = candidate;
+            }
+            if (string.IsNullOrEmpty(effectivePath))
+                return;
+
+            string? assemblyDir = Path.GetDirectoryName(effectivePath);
+            if (string.IsNullOrEmpty(assemblyDir) || !Directory.Exists(assemblyDir))
+                return;
+
+            bool canUpdateAssemblyList = TryGetProjectCsProjPath(mainAssemblyName, out string? csprojPath);
+            List<string> assemblyNames;
+            if (canUpdateAssemblyList)
+            {
+                assemblyNames = GetReferencedAssemblyNamesFromProject(csprojPath!);
+            }
+            else
+            {
+                assemblyNames = GetStoredReferencedAssemblyNames();
+            }
+
+            if (assemblyNames.Count == 0)
+                return;
+
+            var externalScriptTypes = new List<Type>();
+            var loadedScriptAssemblies = new SortedSet<string>(StringComparer.Ordinal);
+
+            foreach (string assemblyName in assemblyNames)
+            {
+                if (IsIgnoredReferencedAssembly(assemblyName, mainAssemblyName))
+                {
+                    continue;
+                }
+
+                Assembly depAssembly;
+                try
+                {
+                    depAssembly = alc.LoadFromAssemblyName(new AssemblyName(assemblyName));
+                }
+                catch (BadImageFormatException)
+                {
+                    continue;
+                }
+                catch (Exception)
+                {
+                    //if (OS.IsStdOutVerbose())
+                    //Console.Error.WriteLine($"[.NET] Failed to load '{assemblyName}'.");
+                    continue;
+                }
+
+                var hasScriptsAttr = depAssembly.GetCustomAttributes(inherit: false)
+                    .OfType<AssemblyHasScriptsAttribute>()
+                    .FirstOrDefault();
+
+                if (hasScriptsAttr == null)
+                    continue;
+
+                LookupScriptsInAssembly(depAssembly, externalScriptTypes);
+                loadedScriptAssemblies.Add(depAssembly.GetName().Name ?? assemblyName);
+            }
+
+            if (canUpdateAssemblyList)
+            {
+                UpdateStoredReferencedAssemblyNames(loadedScriptAssemblies);
+            }
+
+            if (!NativeFuncs.godotsharp_dotnet_module_is_initialized().ToBool() || !Engine.IsEditorHint()) return;
+
+            foreach (var scriptType in externalScriptTypes)
+            {
+                if (!_pathTypeBiMap.TryGetScriptPath(scriptType, out string? scriptPath))
+                    continue;
+
+                godot_ref scriptRef = default;
+                try
+                {
+                    using godot_string scriptPathNative = Marshaling.ConvertStringToNative(scriptPath);
+                    NativeFuncs.godotsharp_internal_script_load(scriptPathNative, &scriptRef);
+                }
+                catch (Exception)
+                {
+                    //if (OS.IsStdOutVerbose())
+                    //Console.Error.WriteLine($"[.NET] Failed to load script '{scriptPath}': {e.Message}");
+                }
+                finally
+                {
+                    scriptRef.Dispose();
+                }
+            }
+        }
+
+        private static bool TryGetProjectCsProjPath(string mainAssemblyName, [NotNullWhen(true)] out string? csprojPath)
+        {
+            csprojPath = null;
+            string projectAssemblyName = GetProjectSettingString("dotnet/project/assembly_name");
+            if (string.IsNullOrEmpty(projectAssemblyName))
+                projectAssemblyName = mainAssemblyName;
+
+            if (string.IsNullOrEmpty(projectAssemblyName))
+                return false;
+
+            string projectDirectory = GetProjectSettingString("dotnet/project/project_directory");
+            if (string.IsNullOrEmpty(projectDirectory))
+            {
+                projectDirectory = "res://";
+            }
+            else if (!projectDirectory.StartsWith("res://", StringComparison.Ordinal))
+            {
+                projectDirectory = "res://" + projectDirectory;
+            }
+
+            string candidate = Path.Combine(ProjectSettingsGlobalizePath(projectDirectory),
+                projectAssemblyName + ".csproj");
+            if (!File.Exists(candidate))
+                return false;
+
+            csprojPath = candidate;
+            return true;
+        }
+
+        private static string GetProjectSettingString(string settingName)
+        {
+            if (!ProjectSettingsHasSetting(settingName))
+                return string.Empty;
+
+            using Variant value = ProjectSettingsGetSetting(settingName);
+            return value.VariantType == Variant.Type.String ? value.AsString() : string.Empty;
+        }
+
+        private static List<string> GetReferencedAssemblyNamesFromProject(string csprojPath)
+        {
+            var remap = GetAssemblyRemap();
+            var assemblyNames = new SortedSet<string>(StringComparer.Ordinal);
+
+            XDocument projectXml;
+            try
+            {
+                var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit };
+                using var reader = XmlReader.Create(csprojPath, settings);
+                projectXml = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+            }
+            catch (Exception)
+            {
+                return assemblyNames.ToList();
+            }
+
+            foreach (var item in projectXml.Descendants().Where(static e => e.Name.LocalName == "ProjectReference"))
+            {
+                string reference = GetReferenceIdentity(item);
+                if (string.IsNullOrEmpty(reference))
+                    continue;
+
+                string name = Path.GetFileNameWithoutExtension(reference);
+                AddRemappedAssemblyNames(assemblyNames, remap, name);
+            }
+
+            foreach (var item in projectXml.Descendants().Where(static e => e.Name.LocalName == "PackageReference"))
+            {
+                string name = GetReferenceIdentity(item);
+                AddRemappedAssemblyNames(assemblyNames, remap, name);
+            }
+
+            return assemblyNames.ToList();
+        }
+
+        private static string GetReferenceIdentity(XElement item)
+        {
+            string? include = item.Attribute("Include")?.Value;
+            if (!string.IsNullOrWhiteSpace(include))
+                return include.Trim();
+
+            string? update = item.Attribute("Update")?.Value;
+            if (!string.IsNullOrWhiteSpace(update))
+                return update.Trim();
+
+            return string.Empty;
+        }
+
+        private static Dictionary<string, string[]> GetAssemblyRemap()
+        {
+            var remap = new Dictionary<string, string[]>(StringComparer.Ordinal);
+            if (!ProjectSettingsHasSetting(AssemblyRemapSetting))
+                return remap;
+
+            using Variant value = ProjectSettingsGetSetting(AssemblyRemapSetting);
+            if (value.VariantType != Variant.Type.Dictionary)
+                return remap;
+
+            using var dictionary = value.AsGodotDictionary();
+            foreach (var entry in dictionary)
+            {
+                string key = entry.Key.AsString();
+                if (string.IsNullOrWhiteSpace(key))
+                    continue;
+
+                string[] mappedNames = entry.Value.VariantType switch
+                {
+                    Variant.Type.String => new[] { entry.Value.AsString() },
+                    Variant.Type.PackedStringArray => entry.Value.AsStringArray(),
+                    Variant.Type.Array => GetStringArray(entry.Value),
+                    _ => Array.Empty<string>(),
+                };
+
+                mappedNames = mappedNames
+                    .Where(static name => !string.IsNullOrWhiteSpace(name))
+                    .Select(static name => name.Trim())
+                    .ToArray();
+
+                if (mappedNames.Length > 0)
+                    remap[key.Trim()] = mappedNames;
+            }
+
+            return remap;
+        }
+
+        private static void AddRemappedAssemblyNames(SortedSet<string> assemblyNames,
+            Dictionary<string, string[]> remap, string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return;
+
+            if (remap.TryGetValue(name, out string[]? mappedNames))
+            {
+                foreach (string mappedName in mappedNames)
+                    assemblyNames.Add(mappedName);
+                return;
+            }
+
+            assemblyNames.Add(name.Trim());
+        }
+
+        private static List<string> GetStoredReferencedAssemblyNames()
+        {
+            if (!ProjectSettingsHasSetting(AssemblyListSetting))
+                return new List<string>();
+
+            using Variant value = ProjectSettingsGetSetting(AssemblyListSetting);
+            string[] storedNames = value.VariantType switch
+            {
+                Variant.Type.PackedStringArray => value.AsStringArray(),
+                Variant.Type.Array => GetStringArray(value),
+                _ => Array.Empty<string>(),
+            };
+
+            return storedNames
+                .Where(static name => !string.IsNullOrWhiteSpace(name))
+                .Select(static name => name.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+        }
+
+        private static string[] GetStringArray(Variant value)
+        {
+            using var array = value.AsGodotArray();
+            return array
+                .Select(static item => item.AsString())
+                .ToArray();
+        }
+
+        private static void UpdateStoredReferencedAssemblyNames(SortedSet<string> loadedScriptAssemblies)
+        {
+            string[] newAssemblyList = loadedScriptAssemblies.ToArray();
+            string[] oldAssemblyList = GetStoredReferencedAssemblyNames().ToArray();
+            if (oldAssemblyList.SequenceEqual(newAssemblyList, StringComparer.Ordinal))
+                return;
+
+            ProjectSettingsSetSetting(AssemblyListSetting, newAssemblyList);
+            NativeFuncs.godotsharp_project_settings_save();
+        }
+
+        private static bool ProjectSettingsHasSetting(string settingName)
+        {
+            using godot_string settingNameNative = Marshaling.ConvertStringToNative(settingName);
+            return NativeFuncs.godotsharp_project_settings_has_setting(settingNameNative).ToBool();
+        }
+
+        private static Variant ProjectSettingsGetSetting(string settingName)
+        {
+            using godot_string settingNameNative = Marshaling.ConvertStringToNative(settingName);
+            NativeFuncs.godotsharp_project_settings_get_setting(settingNameNative, out godot_variant value);
+            return Variant.CreateTakingOwnershipOfDisposableValue(value);
+        }
+
+        private static void ProjectSettingsSetSetting(string settingName, Variant value)
+        {
+            using godot_string settingNameNative = Marshaling.ConvertStringToNative(settingName);
+            NativeFuncs.godotsharp_project_settings_set_setting(settingNameNative, (godot_variant)value.NativeVar);
+        }
+
+        private static string ProjectSettingsGlobalizePath(string path)
+        {
+            using godot_string pathNative = Marshaling.ConvertStringToNative(path);
+            NativeFuncs.godotsharp_project_settings_globalize_path(pathNative, out godot_string result);
+            using (result)
+            {
+                return Marshaling.ConvertStringToManaged(result);
+            }
+        }
+
+        private static bool IsIgnoredReferencedAssembly(string assemblyName, string mainAssemblyName)
+        {
+            return string.IsNullOrEmpty(assemblyName) ||
+                assemblyName == mainAssemblyName ||
+                assemblyName.StartsWith("System", StringComparison.Ordinal) ||
+                assemblyName.StartsWith("Microsoft", StringComparison.Ordinal) ||
+                assemblyName.StartsWith("netstandard", StringComparison.Ordinal) ||
+                assemblyName == "GodotSharp" ||
+                assemblyName == "GodotSharpEditor" ||
+                assemblyName == "GodotPlugins";
+        }
+
+        public static string? GetSourceFilePath(string scriptPath)
+        {
+            _sourceFilePaths.TryGetValue(scriptPath, out string? sourceFile);
+            return sourceFile;
+        }
+
         // Called from GodotPlugins
-        // ReSharper disable once UnusedMember.Local
         public static void LookupScriptsInAssembly(Assembly assembly)
         {
-            static void LookupScriptForClass(Type type)
+            LookupScriptsInAssembly(assembly, null);
+        }
+
+        private static void LookupScriptsInAssembly(Assembly assembly, List<Type>? externalScriptTypes)
+        {
+            static void LookupScriptForClass(Type type, List<Type>? externalTypes)
             {
                 var scriptPathAttr = type.GetCustomAttributes(inherit: false)
                     .OfType<ScriptPathAttribute>()
@@ -311,6 +668,16 @@ namespace Godot.Bridge
                     return;
 
                 _pathTypeBiMap.Add(scriptPathAttr.Path, type);
+
+                if (scriptPathAttr.SourceFile != null)
+                {
+                    _sourceFilePaths.TryAdd(scriptPathAttr.Path, scriptPathAttr.SourceFile);
+                }
+
+                if (externalTypes != null)
+                {
+                    externalTypes.Add(type);
+                }
 
                 if (AlcReloadCfg.IsAlcReloadingEnabled)
                 {
@@ -325,37 +692,39 @@ namespace Godot.Bridge
             if (assemblyHasScriptsAttr == null)
                 return;
 
+            // GetTypes() can throw ReflectionTypeLoadException when an assembly references
+            // types from assemblies that aren't loaded. Use partial results in that case.
+            IEnumerable<Type> typesToScan;
             if (assemblyHasScriptsAttr.RequiresLookup)
             {
-                // This is supported for scenarios where specifying all types would be cumbersome,
-                // such as when disabling C# source generators (for whatever reason) or when using a
-                // language other than C# that has nothing similar to source generators to automate it.
-
                 var typeOfGodotObject = typeof(GodotObject);
-
-                foreach (var type in assembly.GetTypes())
+                Type[] allTypes;
+                try
                 {
-                    if (type.IsNested)
-                        continue;
-
-                    if (!typeOfGodotObject.IsAssignableFrom(type))
-                        continue;
-
-                    LookupScriptForClass(type);
+                    allTypes = assembly.GetTypes();
                 }
+                catch (ReflectionTypeLoadException e)
+                {
+                    // Use the types that did load successfully.
+                    allTypes = e.Types.Where(t => t != null).ToArray()!;
+                }
+                typesToScan = allTypes.Where(t => !t.IsNested && typeOfGodotObject.IsAssignableFrom(t));
             }
             else
             {
-                // This is the most likely scenario as we use C# source generators
+                typesToScan = assemblyHasScriptsAttr.ScriptTypes ?? Enumerable.Empty<Type>();
+            }
 
-                var scriptTypes = assemblyHasScriptsAttr.ScriptTypes;
-
-                if (scriptTypes != null)
+            foreach (var type in typesToScan)
+            {
+                try
                 {
-                    foreach (var type in scriptTypes)
-                    {
-                        LookupScriptForClass(type);
-                    }
+                    LookupScriptForClass(type, externalScriptTypes);
+                }
+                catch (TypeLoadException)
+                {
+                    //if (OS.IsStdOutVerbose())
+                    //onsole.Error.WriteLine($"[.NET] Failed to process type '{type}': {e.Message}");
                 }
             }
 
@@ -535,8 +904,9 @@ namespace Godot.Bridge
         internal static unsafe void GetOrLoadOrCreateScriptForType(Type scriptType, godot_ref* outScript)
         {
             static bool GetPathOtherwiseGetOrCreateScript(Type scriptType, godot_ref* outScript,
-                [MaybeNullWhen(false)] out string scriptPath)
+                [MaybeNullWhen(false)] out string scriptPath, out bool needsVirtualPath)
             {
+                needsVirtualPath = false;
                 _scriptTypeBiMap.ReadWriteLock.EnterUpgradeableReadLock();
                 try
                 {
@@ -559,7 +929,10 @@ namespace Godot.Bridge
                         // since we can use it to create the script.
                         Type genericTypeDefinition = scriptType.GetGenericTypeDefinition();
                         if (_pathTypeBiMap.TryGetGenericTypeDefinitionPath(genericTypeDefinition, out scriptPath))
+                        {
+                            needsVirtualPath = true;
                             return true;
+                        }
                     }
 
                     CreateScriptBridgeForType(scriptType, outScript);
@@ -580,21 +953,29 @@ namespace Godot.Bridge
                 // (every Resource must have a unique path). So we create a unique "virtual" path
                 // for each type.
 
-                if (!scriptPath.StartsWith("res://", StringComparison.Ordinal))
+                if (scriptPath.StartsWith("res://", StringComparison.Ordinal))
                 {
-                    throw new ArgumentException("Script path must start with 'res://'.", nameof(scriptPath));
+                    scriptPath = scriptPath.Substring("res://".Length);
+                }
+                else if (scriptPath.StartsWith("csharp://", StringComparison.Ordinal))
+                {
+                    // Already a csharp:// path from an external assembly; strip scheme.
+                    scriptPath = scriptPath.Substring("csharp://".Length);
+                }
+                else
+                {
+                    throw new ArgumentException(
+                        "Script path must start with 'res://' or 'csharp://'.", nameof(scriptPath));
                 }
 
-                scriptPath = scriptPath.Substring("res://".Length);
                 return $"csharp://{scriptPath}:{scriptType}.cs";
             }
 
-            if (GetPathOtherwiseGetOrCreateScript(scriptType, outScript, out string? scriptPath))
+            if (GetPathOtherwiseGetOrCreateScript(scriptType, outScript, out string? scriptPath, out bool needsVirtualPath))
             {
                 // This path is slower, but it's only executed for the first instantiation of the type
 
-                if (scriptType.IsConstructedGenericType &&
-                    !scriptPath.StartsWith("csharp://", StringComparison.Ordinal))
+                if (needsVirtualPath)
                 {
                     // If the script type is generic it can't be loaded using the real script path.
                     // Construct a virtual path unique to this constructed generic type and add it

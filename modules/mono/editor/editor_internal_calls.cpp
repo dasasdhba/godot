@@ -155,9 +155,9 @@ bool godot_icall_Internal_IsAssembliesReloadingNeeded() {
 #endif
 }
 
-void godot_icall_Internal_ReloadAssemblies() {
+void godot_icall_Internal_ReloadAssemblies(bool p_force) {
 #ifdef GD_MONO_HOT_RELOAD
-	callable_mp(MonoBind::GodotSharp::get_singleton(), &MonoBind::GodotSharp::reload_assemblies).call_deferred();
+	callable_mp(MonoBind::GodotSharp::get_singleton(), &MonoBind::GodotSharp::reload_assemblies).call_deferred(p_force);
 #endif
 }
 
@@ -184,6 +184,10 @@ void godot_icall_Internal_EditorRunStop() {
 
 void godot_icall_Internal_EditorPlugin_AddControlToEditorRunBar(Control *p_control) {
 	EditorRunBar::get_singleton()->get_buttons_container()->add_child(p_control);
+}
+
+void godot_icall_Internal_EditorRunBar_SetRunWithoutBuildButton(Control *p_control) {
+	EditorRunBar::get_singleton()->set_run_without_build_button(p_control);
 }
 
 void godot_icall_Internal_ScriptEditorDebugger_ReloadScripts() {
@@ -285,6 +289,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godot_icall_Internal_EditorRunPlay,
 	(void *)godot_icall_Internal_EditorRunStop,
 	(void *)godot_icall_Internal_EditorPlugin_AddControlToEditorRunBar,
+	(void *)godot_icall_Internal_EditorRunBar_SetRunWithoutBuildButton,
 	(void *)godot_icall_Internal_ScriptEditorDebugger_ReloadScripts,
 	(void *)godot_icall_Internal_CodeCompletionRequest,
 	(void *)godot_icall_Globals_EditorScale,

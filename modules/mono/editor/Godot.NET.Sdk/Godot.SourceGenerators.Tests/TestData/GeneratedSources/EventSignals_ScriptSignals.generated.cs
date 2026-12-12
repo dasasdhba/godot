@@ -48,8 +48,41 @@ partial class EventSignals
         add => backing_MySignal += value;
         remove => backing_MySignal -= value;
     }
-    protected void EmitSignalMySignal(string @str, int @num)
+    public void EmitSignalMySignal(string @str, int @num)
     {
         EmitSignal(SignalName.MySignal, [@str, @num]);
+    }
+    public event global::System.Action<string, int> SignalMySignal {
+        add => Connect(SignalName.MySignal, Callable.From(value));
+        remove => Disconnect(SignalName.MySignal, Callable.From(value));
+    }
+    public event global::System.Action<string, int> SignalOneshotMySignal {
+        add => Connect(SignalName.MySignal, Callable.From(value), (uint)ConnectFlags.OneShot);
+        remove => Disconnect(SignalName.MySignal, Callable.From(value));
+    }
+    public event global::System.Action<string, int> OneshotMySignal {
+        add
+        {
+            void oneshotAction(string @str, int @num)
+            {
+                value?.Invoke(@str, @num);
+                @MySignal -= oneshotAction;
+            }
+            @MySignal += oneshotAction;
+        }
+        remove
+        {
+            void oneshotAction(string @str, int @num)
+            {
+                value?.Invoke(@str, @num);
+                @MySignal -= oneshotAction;
+            }
+            @MySignal -= oneshotAction;
+        }
+    }
+    public async global::System.Threading.Tasks.Task<(string, int)> ToSignalMySignal()
+    {
+        var results = await ToSignal(this, SignalName.@MySignal);
+        return (results[0].As<string>(), results[1].As<int>());
     }
 }

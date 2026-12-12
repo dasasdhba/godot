@@ -312,43 +312,126 @@ namespace Godot.SourceGenerators
 
                 var invokeMethodSymbol = signalDelegate.InvokeMethodData.Method;
                 int paramCount = invokeMethodSymbol.Parameters.Length;
+                string accessibility = signalDelegate.DelegateSymbol.GetAccessibilityKeyword();
 
-                string raiseMethodModifiers =
-                    signalDelegate.DelegateSymbol.ContainingType.IsSealed ? "private" : "protected";
-
-                source.Append($"    {raiseMethodModifiers} void EmitSignal{signalName}(");
+                var variantBuilder = new StringBuilder();
+                var paramBuilder = new StringBuilder();
+                var invokeBuilder = new StringBuilder();
+                var delegateInvokeBuilder = new StringBuilder();
                 for (int i = 0; i < paramCount; i++)
                 {
                     var paramSymbol = invokeMethodSymbol.Parameters[i];
-                    source.Append($"{paramSymbol.Type.FullQualifiedNameIncludeGlobal()} @{paramSymbol.Name}");
-                    if (i < paramCount - 1)
-                    {
-                        source.Append(", ");
-                    }
-                }
-
-                source.Append(")\n");
-                source.Append("    {\n");
-                source.Append($"        EmitSignal(SignalName.{signalName}, [");
-                foreach (var paramSymbol in invokeMethodSymbol.Parameters)
-                {
-                    if (paramSymbol.Ordinal != 0)
-                    {
-                        source.Append(", ");
-                    }
-
+                    variantBuilder.Append(paramSymbol.Type.FullQualifiedNameIncludeGlobal());
+                    delegateInvokeBuilder.Append($"@{paramSymbol.Name}");
+                    paramBuilder.Append($"{paramSymbol.Type.FullQualifiedNameIncludeGlobal()} @{paramSymbol.Name}");
                     // Enums must be converted to the underlying type before they can be implicitly converted to Variant
                     if (paramSymbol.Type.TypeKind == TypeKind.Enum)
                     {
                         var underlyingType = ((INamedTypeSymbol)paramSymbol.Type).EnumUnderlyingType!;
-                        source.Append($"({underlyingType.FullQualifiedNameIncludeGlobal()})@{paramSymbol.Name}");
-                        continue;
+                        invokeBuilder.Append($"({underlyingType.FullQualifiedNameIncludeGlobal()})@{paramSymbol.Name}");
+                    }
+                    else
+                    {
+                        invokeBuilder.Append($"@{paramSymbol.Name}");
                     }
 
-                    source.Append($"@{paramSymbol.Name}");
+                    if (i < paramCount - 1)
+                    {
+                        variantBuilder.Append(", ");
+                        paramBuilder.Append(", ");
+                        invokeBuilder.Append(", ");
+                        delegateInvokeBuilder.Append(", ");
+                    }
+                }
+                var signalParam = paramBuilder.ToString();
+                var signalInvoke = invokeBuilder.ToString();
+                var signalVariant = variantBuilder.ToString();
+                var signalVariantTask = paramCount > 1 ? $"({signalVariant})" : signalVariant;
+                if (paramCount > 0)
+                {
+                    signalVariant = $"<{signalVariant}>";
+                    signalVariantTask = $"<{signalVariantTask}>";
                 }
 
-                source.Append("]);\n");
+                source.Append($"    {accessibility} void EmitSignal{signalName}({signalParam})\n");
+                source.Append("    {\n");
+                source.Append($"        EmitSignal(SignalName.{signalName}, [{signalInvoke}]);\n");
+                source.Append("    }\n");
+
+                // Signal + SignalName: use Godot's Connect API.
+                source.Append($"    {accessibility} event global::System.Action")
+                    .Append(signalVariant)
+                    .Append(" Signal")
+                    .Append(signalName)
+                    .Append(" {\n")
+                    .Append("        add => Connect(SignalName.")
+                    .Append(signalName)
+                    .Append(", Callable.From(value));\n")
+                    .Append("        remove => Disconnect(SignalName.")
+                    .Append(signalName)
+                    .Append(", Callable.From(value));\n")
+                    .Append("    }\n");
+
+                // SignalOneshot + SignalName: connect with the one-shot flag.
+                source.Append($"    {accessibility} event global::System.Action")
+                    .Append(signalVariant)
+                    .Append(" SignalOneshot")
+                    .Append(signalName)
+                    .Append(" {\n")
+                    .Append("        add => Connect(SignalName.")
+                    .Append(signalName)
+                    .Append(", Callable.From(value), (uint)ConnectFlags.OneShot);\n")
+                    .Append("        remove => Disconnect(SignalName.")
+                    .Append(signalName)
+                    .Append(", Callable.From(value));\n")
+                    .Append("    }\n");
+
+                var oneshotFunction = $"void oneshotAction({signalParam})\n" + "            {\n                "
+                    + $"value?.Invoke({delegateInvokeBuilder});" + "\n                "
+                    + "@" + signalName + " -= oneshotAction;\n            }\n            ";
+
+                // Oneshot + SignalName: subscribe to the generated C# event once.
+                source.Append($"    {accessibility} event global::System.Action")
+                    .Append(signalVariant)
+                    .Append(" Oneshot")
+                    .Append(signalName)
+                    .Append(" {\n")
+                    .Append("        add\n        {\n            ")
+                    .Append(oneshotFunction)
+                    .Append('@').Append(signalName)
+                    .Append(" += oneshotAction;\n        }\n")
+                    .Append("        remove\n        {\n            ")
+                    .Append(oneshotFunction)
+                    .Append('@').Append(signalName)
+                    .Append(" -= oneshotAction;\n        }\n    }\n");
+
+                // Generate async task
+                source.Append($"    {accessibility} async global::System.Threading.Tasks.Task")
+                    .Append(signalVariantTask)
+                    .Append(" ToSignal")
+                    .Append(signalName)
+                    .Append("()\n    {\n");
+
+                var waiting = $"await ToSignal(this, SignalName.@{signalName});\n";
+                if (paramCount == 0)
+                {
+                    source.Append($"        {waiting}");
+                }
+                else
+                {
+                    source.Append($"        var results = {waiting}");
+                    source.Append(paramCount > 1 ? "        return (" : "        return ");
+                    for (int i = 0; i < paramCount; i++)
+                    {
+                        if (i != 0)
+                            source.Append(", ");
+
+                        source.Append($"results[{i}].As<{invokeMethodSymbol.Parameters[i].Type.FullQualifiedNameIncludeGlobal()}>()");
+                    }
+                    source.Append(paramCount > 1 ? ");\n" : ";\n");
+                }
+
+
                 source.Append("    }\n");
             }
 

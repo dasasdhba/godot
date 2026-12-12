@@ -80,17 +80,25 @@ namespace GodotTools.Build
             if (!BuildManager.BuildProjectBlocking("Debug"))
                 return; // Build failed.
 
+            ReloadProject();
+        }
+
+        public void ReloadProject()
+        {
+            if (!File.Exists(GodotSharpDirs.ProjectCsProjPath))
+                return; // No project to reload.
+
             // Notify running game for hot-reload.
             Internal.EditorDebuggerNodeReloadScripts();
 
             // Hot-reload in the editor.
             GodotSharpEditor.Instance.GetNode<HotReloadAssemblyWatcher>("HotReloadAssemblyWatcher").RestartTimer();
 
-            if (Internal.IsAssembliesReloadingNeeded())
-            {
-                BuildManager.UpdateLastValidBuildDateTime();
-                Internal.ReloadAssemblies();
-            }
+            // Reload explicitly when requested. The native timestamp check only
+            // looks at the main project assembly, which is insufficient for
+            // multi-csproj projects where a referenced assembly may have changed
+            // without rewriting the main assembly.
+            Internal.ReloadAssemblies(force: true);
         }
 
         private void RebuildProject()
@@ -101,17 +109,7 @@ namespace GodotTools.Build
             if (!BuildManager.BuildProjectBlocking("Debug", rebuild: true))
                 return; // Build failed.
 
-            // Notify running game for hot-reload.
-            Internal.EditorDebuggerNodeReloadScripts();
-
-            // Hot-reload in the editor.
-            GodotSharpEditor.Instance.GetNode<HotReloadAssemblyWatcher>("HotReloadAssemblyWatcher").RestartTimer();
-
-            if (Internal.IsAssembliesReloadingNeeded())
-            {
-                BuildManager.UpdateLastValidBuildDateTime();
-                Internal.ReloadAssemblies();
-            }
+            ReloadProject();
         }
 
         private void CleanProject()
