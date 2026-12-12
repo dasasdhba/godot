@@ -129,8 +129,7 @@ struct ShapeParameters {
 	ObjectID node_3d_id;
 
 	Transform3D get_transform_at_fraction(real_t p_fraction, const GlobalTransformDerivation3D &p_derivation) const {
-			return p_derivation.derive_transform(transform.translated(motion * p_fraction));
-		}
+		return p_derivation.derive_transform(transform.translated(motion * p_fraction));
 	}
 };
 
