@@ -359,13 +359,13 @@ Rect2 CanvasItemEditor::_get_encompassing_rect_from_list(const List<CanvasItem *
 
 	// Handles the first element
 	CanvasItem *ci = p_list.front()->get();
-	Rect2 rect = Rect2(ci->get_global_transform_with_canvas().xform(ci->_edit_get_rect().get_center()), Size2());
+	Rect2 rect = Rect2(ci->get_global_transform_with_canvas().xform(ci->edit_get_rect().get_center()), Size2());
 
 	// Expand with the other ones
 	for (CanvasItem *ci2 : p_list) {
 		Transform2D xform = ci2->get_global_transform_with_canvas();
 
-		Rect2 current_rect = ci2->_edit_get_rect();
+		Rect2 current_rect = ci2->edit_get_rect();
 		rect.expand_to(xform.xform(current_rect.position));
 		rect.expand_to(xform.xform(current_rect.position + Vector2(current_rect.size.x, 0)));
 		rect.expand_to(xform.xform(current_rect.position + current_rect.size));
@@ -400,7 +400,7 @@ void CanvasItemEditor::_expand_encompassing_rect_using_children(Rect2 &r_rect, c
 			xform *= p_parent_xform;
 		}
 		xform *= ci->get_transform();
-		Rect2 rect = ci->_edit_get_rect();
+		Rect2 rect = ci->edit_get_rect();
 		if (r_first) {
 			r_rect = Rect2(xform.xform(rect.get_center()), Size2());
 			r_first = false;
@@ -690,10 +690,10 @@ void CanvasItemEditor::_save_canvas_state_requested(const Array &p_selection, bo
 				transform_stored = true;
 			}
 
-			se->undo_state = ci->_edit_get_state();
+			se->undo_state = ci->edit_get_state();
 			se->pre_drag_xform = ci->get_screen_transform();
-			if (ci->_edit_use_rect()) {
-				se->pre_drag_rect = ci->_edit_get_rect();
+			if (ci->edit_use_rect()) {
+				se->pre_drag_rect = ci->edit_get_rect();
 			} else {
 				se->pre_drag_rect = Rect2();
 			}
@@ -707,7 +707,7 @@ void CanvasItemEditor::_restore_canvas_state_requested(const Array &p_selection,
 	for (const Variant &var : p_selection) {
 		CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 		CanvasItemEditorSelectedItem *se = editor_selection->get_node_editor_data<CanvasItemEditorSelectedItem>(ci);
-		ci->_edit_set_state(se->undo_state);
+		ci->edit_set_state(se->undo_state);
 	}
 }
 
@@ -718,7 +718,7 @@ void CanvasItemEditor::_commit_canvas_state_requested(const Array &p_selection, 
 	for (const Variant &var : p_selection) {
 		CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 		Dictionary old_state = editor_selection->get_node_editor_data<CanvasItemEditorSelectedItem>(ci)->undo_state;
-		Dictionary new_state = ci->_edit_get_state();
+		Dictionary new_state = ci->edit_get_state();
 
 		if (old_state.hash() != new_state.hash()) {
 			modified_canvas_items.push_back(ci);
@@ -734,13 +734,13 @@ void CanvasItemEditor::_commit_canvas_state_requested(const Array &p_selection, 
 	for (CanvasItem *ci : modified_canvas_items) {
 		CanvasItemEditorSelectedItem *se = editor_selection->get_node_editor_data<CanvasItemEditorSelectedItem>(ci);
 		if (se) {
-			undo_redo->add_do_method(ci, "_edit_set_state", ci->_edit_get_state());
-			undo_redo->add_undo_method(ci, "_edit_set_state", se->undo_state);
+			undo_redo->add_do_method(ci, "edit_set_state", ci->edit_get_state());
+			undo_redo->add_undo_method(ci, "edit_set_state", se->undo_state);
 			if (p_commit_bones) {
 				for (const Dictionary &F : se->pre_drag_bones_undo_state) {
 					ci = Object::cast_to<CanvasItem>(ci->get_parent());
-					undo_redo->add_do_method(ci, "_edit_set_state", ci->_edit_get_state());
-					undo_redo->add_undo_method(ci, "_edit_set_state", F);
+					undo_redo->add_do_method(ci, "edit_set_state", ci->edit_get_state());
+					undo_redo->add_undo_method(ci, "edit_set_state", F);
 				}
 			}
 		}
@@ -849,8 +849,8 @@ void CanvasItemEditor::_add_node_pressed(int p_result) {
 				CanvasItem *ci = Object::cast_to<CanvasItem>(node);
 				if (ci) {
 					Transform2D xform = ci->get_transform() * ci->get_global_transform_with_canvas().affine_inverse();
-					undo_redo->add_do_method(ci, "_edit_set_position", xform.xform(node_create_position));
-					undo_redo->add_undo_method(ci, "_edit_set_position", ci->_edit_get_position());
+					undo_redo->add_do_method(ci, "edit_set_position", xform.xform(node_create_position));
+					undo_redo->add_undo_method(ci, "edit_set_position", ci->edit_get_position());
 				}
 			}
 			undo_redo->commit_action();
@@ -870,8 +870,8 @@ void CanvasItemEditor::_add_node_pressed(int p_result) {
 						continue;
 					}
 					Transform2D xform = ci->get_transform() * ci->get_global_transform_with_canvas().affine_inverse();
-					undo_redo->add_do_method(ci, "_edit_set_position", xform.xform(node_create_position));
-					undo_redo->add_undo_method(ci, "_edit_set_position", ci->_edit_get_position());
+					undo_redo->add_do_method(ci, "edit_set_position", xform.xform(node_create_position));
+					undo_redo->add_undo_method(ci, "edit_set_position", ci->edit_get_position());
 				}
 			}
 			undo_redo->commit_action();
@@ -1133,7 +1133,7 @@ bool CanvasItemEditor::_gui_input_hover(const Ref<InputEvent> &p_event) {
 		for (int i = 0; i < hovering_results_items.size(); i++) {
 			CanvasItem *ci = Object::cast_to<CanvasItem>(hovering_results_items[i].item);
 
-			if (ci->_edit_use_rect()) {
+			if (ci->edit_use_rect()) {
 				continue;
 			}
 
@@ -2014,7 +2014,7 @@ void CanvasItemEditor::_draw_selection() {
 			const Transform2D pre_drag_xform = transform * se->pre_drag_xform;
 			const Color pre_drag_color = Color(0.4, 0.6, 1, 0.7);
 
-			if (ci->_edit_use_rect()) {
+			if (ci->edit_use_rect()) {
 				Vector2 pre_drag_endpoints[4] = {
 					pre_drag_xform.xform(se->pre_drag_rect.position),
 					pre_drag_xform.xform(se->pre_drag_rect.position + Vector2(se->pre_drag_rect.size.x, 0)),
@@ -2034,8 +2034,8 @@ void CanvasItemEditor::_draw_selection() {
 		Transform2D xform = transform * ci->get_screen_transform();
 
 		// Draw the selected items position / surrounding boxes
-		if (ci->_edit_use_rect()) {
-			Rect2 rect = ci->_edit_get_rect();
+		if (ci->edit_use_rect()) {
+			Rect2 rect = ci->edit_get_rect();
 			const Vector2 endpoints[4] = {
 				xform.xform(rect.position),
 				xform.xform(rect.position + Vector2(rect.size.x, 0)),
@@ -2047,7 +2047,7 @@ void CanvasItemEditor::_draw_selection() {
 				viewport->draw_line(endpoints[i], endpoints[(i + 1) % 4], item_locked ? locked_selection_rectangle_color : selection_rectangle_color, Math::round(2 * EDSCALE));
 			}
 		} else {
-			Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->_edit_get_transform()).orthonormalized();
+			Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->edit_get_transform()).orthonormalized();
 			Transform2D simple_xform;
 			if (use_local_space) {
 				simple_xform = viewport->get_transform() * unscaled_transform;
@@ -2063,9 +2063,9 @@ void CanvasItemEditor::_draw_selection() {
 
 		if (single && !item_locked && transform_tool) {
 			// Draw the pivot
-			if (ci->_edit_use_pivot()) {
+			if (ci->edit_use_pivot()) {
 				// Draw the node's pivot
-				Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->_edit_get_transform()).orthonormalized();
+				Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->edit_get_transform()).orthonormalized();
 				Transform2D simple_xform;
 				if (use_local_space) {
 					simple_xform = viewport->get_transform() * unscaled_transform;
@@ -2087,8 +2087,8 @@ void CanvasItemEditor::_draw_selection() {
 			}
 
 			// Draw the resize handles
-			if (tool == CanvasItemManipulator::TOOL_SELECT && ci->_edit_use_rect() && ci_manipulator->is_node_movable(ci)) {
-				Rect2 rect = ci->_edit_get_rect();
+			if (tool == CanvasItemManipulator::TOOL_SELECT && ci->edit_use_rect() && ci_manipulator->is_node_movable(ci)) {
+				Rect2 rect = ci->edit_get_rect();
 				const Vector2 endpoints[4] = {
 					xform.xform(rect.position),
 					xform.xform(rect.position + Vector2(rect.size.x, 0)),
@@ -2131,7 +2131,7 @@ void CanvasItemEditor::_draw_selection() {
 
 		// Draw the move handles.
 		if ((tool == CanvasItemManipulator::TOOL_SELECT && is_alt && !is_ctrl) || tool == CanvasItemManipulator::TOOL_MOVE) {
-			Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->_edit_get_transform()).orthonormalized();
+			Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->edit_get_transform()).orthonormalized();
 			Transform2D simple_xform;
 			if (use_local_space) {
 				simple_xform = viewport->get_transform() * unscaled_transform;
@@ -2168,9 +2168,9 @@ void CanvasItemEditor::_draw_selection() {
 			Transform2D edit_transform;
 			Point2 temp_pivot = ci_manipulator->get_temp_pivot();
 			if (!Math::is_inf(temp_pivot.x) || !Math::is_inf(temp_pivot.y)) {
-				edit_transform = Transform2D(ci->_edit_get_rotation(), temp_pivot);
+				edit_transform = Transform2D(ci->edit_get_rotation(), temp_pivot);
 			} else {
-				edit_transform = ci->_edit_get_transform();
+				edit_transform = ci->edit_get_transform();
 			}
 			Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * edit_transform).orthonormalized();
 			Transform2D simple_xform;
@@ -2337,12 +2337,12 @@ void CanvasItemEditor::_draw_invisible_nodes_positions(Node *p_node, const Trans
 		_draw_invisible_nodes_positions(p_node->get_child(i), parent_xform, canvas_xform);
 	}
 
-	if (show_position_gizmos && ci && !ci->_edit_use_rect() && (!editor_selection->is_selected(ci) || CanvasItemManipulator::is_node_locked(ci))) {
+	if (show_position_gizmos && ci && !ci->edit_use_rect() && (!editor_selection->is_selected(ci) || CanvasItemManipulator::is_node_locked(ci))) {
 		Transform2D xform = transform * canvas_xform * parent_xform;
 
 		// Draw the node's position
 		Ref<Texture2D> position_icon = get_editor_theme_icon(SNAME("EditorPositionUnselected"));
-		Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->_edit_get_transform()).orthonormalized();
+		Transform2D unscaled_transform = (xform * ci->get_transform().affine_inverse() * ci->edit_get_transform()).orthonormalized();
 		Transform2D simple_xform;
 		if (ci_manipulator->is_local_space_enabled()) {
 			simple_xform = viewport->get_transform() * unscaled_transform;
@@ -2661,8 +2661,8 @@ void CanvasItemEditor::_notification(int p_what) {
 				CanvasItemEditorSelectedItem *se = editor_selection->get_node_editor_data<CanvasItemEditorSelectedItem>(ci);
 
 				Rect2 rect;
-				if (ci->_edit_use_rect()) {
-					rect = ci->_edit_get_rect();
+				if (ci->edit_use_rect()) {
+					rect = ci->edit_get_rect();
 				} else {
 					rect = Rect2();
 				}
@@ -3502,8 +3502,8 @@ void CanvasItemEditor::_focus_selection(int p_op) {
 			continue;
 		}
 		Rect2 item_rect;
-		if (ci->_edit_use_rect()) {
-			item_rect = ci->_edit_get_rect();
+		if (ci->edit_use_rect()) {
+			item_rect = ci->edit_get_rect();
 		} else {
 			item_rect = Rect2();
 		}
@@ -4777,7 +4777,7 @@ bool CanvasItemEditorViewport::_create_instance(Node *p_parent, const String &p_
 		target_pos = canvas_item_editor->get_canvas_item_manipulator()->snap_point(target_pos);
 		target_pos = get_parent_screen_transform(p_parent).affine_inverse().xform(target_pos);
 		// Preserve instance position of the original scene.
-		target_pos += instance_ci->_edit_get_position();
+		target_pos += instance_ci->edit_get_position();
 
 		undo_redo->add_do_method(instantiated_scene, "set_position", target_pos);
 	}

@@ -64,7 +64,7 @@ void MarginContainerEditorPlugin::forward_canvas_draw_over_viewport(Control *p_v
 
 	int border_width = Math::round(1 * EDSCALE);
 
-	Rect2 rect = margin_container->_edit_get_rect();
+	Rect2 rect = margin_container->edit_get_rect();
 
 	int margin_left = margin_container->get_margin_size(SIDE_LEFT);
 	int margin_top = margin_container->get_margin_size(SIDE_TOP);

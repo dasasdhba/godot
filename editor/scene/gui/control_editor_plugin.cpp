@@ -885,7 +885,7 @@ void ControlEditorToolbar::_anchors_preset_selected(int p_preset) {
 				undo_redo->add_do_property(control, "position", control->get_position());
 				undo_redo->add_do_property(control, "size", control->get_size());
 			}
-			undo_redo->add_undo_method(control, "_edit_set_state", control->_edit_get_state());
+			undo_redo->add_undo_method(control, "edit_set_state", control->edit_get_state());
 		}
 	}
 
@@ -913,7 +913,7 @@ void ControlEditorToolbar::_anchors_to_current_ratio() {
 			undo_redo->add_do_method(control, "set_meta", "_edit_use_anchors_", true);
 
 			const bool use_anchors = control->get_meta("_edit_use_anchors_", false);
-			undo_redo->add_undo_method(control, "_edit_set_state", control->_edit_get_state());
+			undo_redo->add_undo_method(control, "edit_set_state", control->edit_get_state());
 			if (use_anchors) {
 				undo_redo->add_undo_method(control, "set_meta", "_edit_use_anchors_", true);
 			} else {
@@ -1077,7 +1077,7 @@ void ControlEditorToolbar::_update_anchor_selection_ui(bool p_pressed) {
 
 		nb_valid_controls++;
 
-		const Dictionary &state = control->_edit_get_state();
+		const Dictionary &state = control->edit_get_state();
 		const int lm = state["layout_mode"];
 
 		if (lm != LayoutMode::LAYOUT_MODE_ANCHORS && lm != LayoutMode::LAYOUT_MODE_UNCONTROLLED) {

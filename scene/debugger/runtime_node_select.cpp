@@ -1007,8 +1007,8 @@ void RuntimeNodeSelect::_update_selection() {
 		if (single && node_select_type == NODE_TYPE_2D) {
 			// Pivot
 
-			if (transform_tool && !item_locked && ci->_edit_use_pivot()) {
-				Transform2D xform_unscaled = (xform * ci->get_transform().affine_inverse() * ci->_edit_get_transform()).orthonormalized();
+			if (transform_tool && !item_locked && ci->edit_use_pivot()) {
+				Transform2D xform_unscaled = (xform * ci->get_transform().affine_inverse() * ci->edit_get_transform()).orthonormalized();
 				Transform2D simple_xform;
 				if (ci_manipulator->is_local_space_enabled()) {
 					simple_xform *= xform_unscaled;
@@ -1062,8 +1062,8 @@ void RuntimeNodeSelect::_update_selection() {
 
 				// Resize
 
-				if (ci->_edit_use_rect() && ci_manipulator->is_node_movable(ci)) {
-					Rect2 rect = ci->_edit_get_rect();
+				if (ci->edit_use_rect() && ci_manipulator->is_node_movable(ci)) {
+					Rect2 rect = ci->edit_get_rect();
 					const Point2 endpoints[4] = {
 						xform.xform(rect.position),
 						xform.xform(rect.position + Point2(rect.size.x, 0)),
@@ -1098,8 +1098,8 @@ void RuntimeNodeSelect::_update_selection() {
 		// Default fallback.
 		Rect2 rect = Rect2(Vector2(), Vector2(10, 10));
 
-		if (ci->_edit_use_rect()) {
-			rect = ci->_edit_get_rect();
+		if (ci->edit_use_rect()) {
+			rect = ci->edit_get_rect();
 		} else {
 #ifndef PHYSICS_2D_DISABLED
 			CollisionShape2D *collision_shape = Object::cast_to<CollisionShape2D>(ci);
@@ -1151,9 +1151,9 @@ void RuntimeNodeSelect::_update_selection() {
 
 				Transform2D edit_xform;
 				if (!is_moving && !Math::is_inf(temp_pivot.x) && !Math::is_inf(temp_pivot.y)) {
-					edit_xform = Transform2D(ci->_edit_get_rotation(), temp_pivot);
+					edit_xform = Transform2D(ci->edit_get_rotation(), temp_pivot);
 				} else {
-					edit_xform = ci->_edit_get_transform();
+					edit_xform = ci->edit_get_transform();
 				}
 
 				Transform2D xform_unscaled = (ci->get_global_transform_with_canvas() * ci->get_transform().affine_inverse() * edit_xform).orthonormalized();
@@ -1802,7 +1802,7 @@ void RuntimeNodeSelect::_save_canvas_state_requested(const Array &p_selection, b
 		CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 		ObjectID id = ci->get_instance_id();
 		ERR_CONTINUE(!selected_ci_nodes.has(id));
-		selected_ci_nodes[id] = ci->_edit_get_state();
+		selected_ci_nodes[id] = ci->edit_get_state();
 	}
 }
 
@@ -1811,7 +1811,7 @@ void RuntimeNodeSelect::_restore_canvas_state_requested(const Array &p_selection
 		CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 		ObjectID id = ci->get_instance_id();
 		ERR_CONTINUE(!selected_ci_nodes.has(id));
-		ci->_edit_set_state(selected_ci_nodes[id]);
+		ci->edit_set_state(selected_ci_nodes[id]);
 	}
 }
 
@@ -1828,7 +1828,7 @@ void RuntimeNodeSelect::_commit_canvas_state_requested(const Array &p_selection,
 
 		Dictionary states;
 		states["undo"] = selected_ci_nodes[id];
-		states["redo"] = ci->_edit_get_state();
+		states["redo"] = ci->edit_get_state();
 
 		if (states["undo"].hash() != states["redo"].hash()) {
 			ids[id] = states;

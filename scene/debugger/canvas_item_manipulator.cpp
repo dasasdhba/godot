@@ -234,9 +234,9 @@ bool CanvasItemManipulator::_gui_input_scale(const Ref<InputEvent> &p_event) {
 
 				Transform2D edit_transform;
 				if (!Math::is_inf(temp_pivot.x) || !Math::is_inf(temp_pivot.y)) {
-					edit_transform = Transform2D(ci->_edit_get_rotation(), temp_pivot);
+					edit_transform = Transform2D(ci->edit_get_rotation(), temp_pivot);
 				} else {
-					edit_transform = ci->_edit_get_transform();
+					edit_transform = ci->edit_get_transform();
 				}
 
 				Transform2D xform = (Transform2D)global_transform_callback.call() * ci->get_screen_transform();
@@ -286,7 +286,7 @@ bool CanvasItemManipulator::_gui_input_scale(const Ref<InputEvent> &p_event) {
 			if (drag_type != DRAG_SCALE_BOTH) {
 				for (const Variant &var : drag_selection) {
 					CanvasItem *ci = Object::cast_to<CanvasItem>(var);
-					Size2 ci_scale = ci->_edit_get_scale();
+					Size2 ci_scale = ci->edit_get_scale();
 
 					if (Math::abs(ci_scale.x) > Math::abs(scale_max.x)) {
 						scale_max.x = ci_scale.x;
@@ -301,9 +301,9 @@ bool CanvasItemManipulator::_gui_input_scale(const Ref<InputEvent> &p_event) {
 			bool using_temp_pivot = !Math::is_inf(temp_pivot.x) || !Math::is_inf(temp_pivot.y);
 			CanvasItem *ci_front = Object::cast_to<CanvasItem>(drag_selection.front());
 			if (using_temp_pivot) {
-				edit_transform = Transform2D(ci_front->_edit_get_rotation(), temp_pivot);
+				edit_transform = Transform2D(ci_front->edit_get_rotation(), temp_pivot);
 			} else {
-				edit_transform = ci_front->_edit_get_transform();
+				edit_transform = ci_front->edit_get_transform();
 			}
 
 			for (const Variant &var : drag_selection) {
@@ -326,12 +326,12 @@ bool CanvasItemManipulator::_gui_input_scale(const Ref<InputEvent> &p_event) {
 				Point2 drag_to_local = simple_xform.xform(drag_to);
 				Point2 offset = drag_to_local - drag_from_local;
 
-				Transform2D object_transform = ci->_edit_get_transform();
+				Transform2D object_transform = ci->edit_get_transform();
 				if (ci->is_class("Node2D")) {
 					object_transform.set_skew(ci->get("skew"));
 				}
 
-				Size2 ci_scale = ci->_edit_get_scale();
+				Size2 ci_scale = ci->edit_get_scale();
 				Size2 original_scale = ci_scale;
 				real_t ratio = ci_scale.y / ci_scale.x;
 				if (drag_type == DRAG_SCALE_BOTH) {
@@ -382,18 +382,18 @@ bool CanvasItemManipulator::_gui_input_scale(const Ref<InputEvent> &p_event) {
 					}
 				}
 
-				ci->_edit_set_scale(ci_scale);
+				ci->edit_set_scale(ci_scale);
 				if (!local_space && !uniform) {
 					Node2D *n2d = Object::cast_to<Node2D>(ci);
 					if (n2d) {
-						n2d->_edit_set_rotation(object_transform.get_rotation());
+						n2d->edit_set_rotation(object_transform.get_rotation());
 						n2d->set_skew(object_transform.get_skew());
 					}
 				}
 
 				if (using_temp_pivot) {
-					Point2 ci_origin = ci->_edit_get_transform().get_origin();
-					ci->_edit_set_position(ci_origin + (ci_origin - temp_pivot) * ((ci_scale - original_scale) / original_scale));
+					Point2 ci_origin = ci->edit_get_transform().get_origin();
+					ci->edit_set_position(ci_origin + (ci_origin - temp_pivot) * ((ci_scale - original_scale) / original_scale));
 				}
 			}
 
@@ -432,7 +432,7 @@ bool CanvasItemManipulator::_gui_input_pivot(const Ref<InputEvent> &p_event) {
 			// Filters the selection with nodes that allow setting the pivot.
 			for (const Variant &var : selection) {
 				const CanvasItem *ci = Object::cast_to<CanvasItem>(var);
-				if (ci->_edit_use_pivot() || move_temp_pivot) {
+				if (ci->edit_use_pivot() || move_temp_pivot) {
 					drag_selection.push_back(var);
 				}
 			}
@@ -460,7 +460,7 @@ bool CanvasItemManipulator::_gui_input_pivot(const Ref<InputEvent> &p_event) {
 
 				for (const Variant &var : drag_selection) {
 					CanvasItem *ci = Object::cast_to<CanvasItem>(var);
-					ci->_edit_set_pivot(ci->get_screen_transform().affine_inverse().xform(new_pos));
+					ci->edit_set_pivot(ci->get_screen_transform().affine_inverse().xform(new_pos));
 				}
 
 				drag_type = DRAG_PIVOT;
@@ -491,7 +491,7 @@ bool CanvasItemManipulator::_gui_input_pivot(const Ref<InputEvent> &p_event) {
 
 			for (const Variant &var : drag_selection) {
 				CanvasItem *ci = Object::cast_to<CanvasItem>(var);
-				ci->_edit_set_pivot(ci->get_screen_transform().affine_inverse().xform(new_pos));
+				ci->edit_set_pivot(ci->get_screen_transform().affine_inverse().xform(new_pos));
 			}
 
 			return true;
@@ -540,8 +540,8 @@ bool CanvasItemManipulator::_gui_input_resize(const Ref<InputEvent> &p_event) {
 
 		if (selection.size() == 1) {
 			CanvasItem *ci = Object::cast_to<CanvasItem>(selection.front());
-			if (ci->_edit_use_rect() && is_node_movable(ci)) {
-				Rect2 rect = ci->_edit_get_rect();
+			if (ci->edit_use_rect() && is_node_movable(ci)) {
+				Rect2 rect = ci->edit_get_rect();
 				Transform2D xform = (Transform2D)global_transform_callback.call() * ci->get_screen_transform();
 
 				const Point2 endpoints[4] = {
@@ -612,12 +612,12 @@ bool CanvasItemManipulator::_gui_input_resize(const Ref<InputEvent> &p_event) {
 			bool uniform = m->is_shift_pressed();
 			bool symmetric = m->is_alt_pressed();
 
-			Rect2 local_rect = ci->_edit_get_rect();
+			Rect2 local_rect = ci->edit_get_rect();
 			real_t aspect = local_rect.has_area() ? (local_rect.get_size().y / local_rect.get_size().x) : (local_rect.get_size().y + 1.0) / (local_rect.get_size().x + 1.0);
 			Point2 current_begin = local_rect.get_position();
 			Point2 current_end = local_rect.get_position() + local_rect.get_size();
-			Point2 max_begin = (symmetric) ? (current_begin + current_end - ci->_edit_get_minimum_size()) / 2.0 : current_end - ci->_edit_get_minimum_size();
-			Point2 min_end = (symmetric) ? (current_begin + current_end + ci->_edit_get_minimum_size()) / 2.0 : current_begin + ci->_edit_get_minimum_size();
+			Point2 max_begin = (symmetric) ? (current_begin + current_end - ci->edit_get_minimum_size()) / 2.0 : current_end - ci->edit_get_minimum_size();
+			Point2 min_end = (symmetric) ? (current_begin + current_end + ci->edit_get_minimum_size()) / 2.0 : current_begin + ci->edit_get_minimum_size();
 			Point2 center = (current_begin + current_end) / 2.0;
 
 			drag_to = Transform2D(global_transform_callback.call()).affine_inverse().xform(m->get_position());
@@ -695,7 +695,7 @@ bool CanvasItemManipulator::_gui_input_resize(const Ref<InputEvent> &p_event) {
 				}
 			}
 
-			ci->_edit_set_rect(Rect2(current_begin, current_end - current_begin));
+			ci->edit_set_rect(Rect2(current_begin, current_end - current_begin));
 			return true;
 		}
 
@@ -741,8 +741,8 @@ bool CanvasItemManipulator::_gui_input_rotate(const Ref<InputEvent> &p_event) {
 					CanvasItem *ci = Object::cast_to<CanvasItem>(drag_selection.front());
 					if (!Math::is_inf(temp_pivot.x) || !Math::is_inf(temp_pivot.y)) {
 						drag_rotation_center = temp_pivot;
-					} else if (ci->_edit_use_pivot()) {
-						drag_rotation_center = ci->get_screen_transform().xform(ci->_edit_get_pivot());
+					} else if (ci->edit_use_pivot()) {
+						drag_rotation_center = ci->get_screen_transform().xform(ci->edit_get_pivot());
 					} else {
 						drag_rotation_center = ci->get_screen_transform().get_origin();
 					}
@@ -778,8 +778,8 @@ bool CanvasItemManipulator::_gui_input_rotate(const Ref<InputEvent> &p_event) {
 				// Rotate the opposite way if the canvas item's compounded scale has an uneven number of negative elements.
 				bool opposite = (ci->get_global_transform().get_scale().sign().dot(ci->get_transform().get_scale().sign()) == 0);
 
-				real_t prev_rotation = ci->_edit_get_rotation();
-				real_t new_rotation = ci->_edit_get_rotation() + (opposite ? -1 : 1) * (drag_from - drag_rotation_center).angle_to(drag_to - drag_rotation_center);
+				real_t prev_rotation = ci->edit_get_rotation();
+				real_t new_rotation = ci->edit_get_rotation() + (opposite ? -1 : 1) * (drag_from - drag_rotation_center).angle_to(drag_to - drag_rotation_center);
 				// Snap angle.
 				if (((smart_snap || snap_rotation) != m->is_command_or_control_pressed()) && snap_rotation_step != 0) {
 					if (snap_relative) {
@@ -789,12 +789,12 @@ bool CanvasItemManipulator::_gui_input_rotate(const Ref<InputEvent> &p_event) {
 					}
 				}
 
-				ci->_edit_set_rotation(new_rotation);
+				ci->edit_set_rotation(new_rotation);
 				if (!Math::is_inf(temp_pivot.x) || !Math::is_inf(temp_pivot.y)) {
 					Transform2D xform = ci->get_screen_transform() * ci->get_transform().affine_inverse();
-					Vector2 radius = xform.xform(ci->_edit_get_position()) - temp_pivot;
+					Vector2 radius = xform.xform(ci->edit_get_position()) - temp_pivot;
 					radius = radius.rotated(new_rotation - prev_rotation);
-					ci->_edit_set_position(xform.affine_inverse().xform(temp_pivot + radius));
+					ci->edit_set_position(xform.affine_inverse().xform(temp_pivot + radius));
 				}
 
 				emit_signal(update_canvas_signal);
@@ -842,7 +842,7 @@ bool CanvasItemManipulator::_gui_input_move(const Ref<InputEvent> &p_event) {
 
 			CanvasItem *ci = Object::cast_to<CanvasItem>(drag_selection.front());
 			Transform2D parent_xform = ci->get_screen_transform() * ci->get_transform().affine_inverse();
-			Transform2D unscaled_xform = ((Transform2D)global_transform_callback.call() * parent_xform * ci->_edit_get_transform()).orthonormalized();
+			Transform2D unscaled_xform = ((Transform2D)global_transform_callback.call() * parent_xform * ci->edit_get_transform()).orthonormalized();
 			Transform2D simple_xform = local_space ? unscaled_xform : Transform2D(0.0f, unscaled_xform.get_origin());
 
 			if (show_transformation_gizmos) {
@@ -885,7 +885,7 @@ bool CanvasItemManipulator::_gui_input_move(const Ref<InputEvent> &p_event) {
 			if (drag_selection.size() == 1) {
 				const CanvasItem *ci = Object::cast_to<CanvasItem>(drag_selection.front());
 				Transform2D parent_xform = ci->get_screen_transform() * ci->get_transform().affine_inverse();
-				previous_pos = parent_xform.xform(ci->_edit_get_position());
+				previous_pos = parent_xform.xform(ci->edit_get_position());
 			} else {
 				previous_pos = _encompass_selection_rect(drag_selection).position;
 			}
@@ -894,7 +894,7 @@ bool CanvasItemManipulator::_gui_input_move(const Ref<InputEvent> &p_event) {
 			if (drag_type == DRAG_MOVE_X || drag_type == DRAG_MOVE_Y) {
 				const CanvasItem *selected = Object::cast_to<CanvasItem>(drag_selection.front());
 				Transform2D parent_xform = selected->get_screen_transform() * selected->get_transform().affine_inverse();
-				Transform2D simple_xform = local_space ? ((Transform2D)global_transform_callback.call() * parent_xform * selected->_edit_get_transform()).orthonormalized() : Transform2D();
+				Transform2D simple_xform = local_space ? ((Transform2D)global_transform_callback.call() * parent_xform * selected->edit_get_transform()).orthonormalized() : Transform2D();
 
 				drag_delta = simple_xform.affine_inverse().basis_xform(drag_delta);
 				if (drag_type == DRAG_MOVE_X) {
@@ -918,7 +918,7 @@ bool CanvasItemManipulator::_gui_input_move(const Ref<InputEvent> &p_event) {
 			for (const Variant &var : drag_selection) {
 				CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 				Transform2D parent_xform_inv = ci->get_transform() * ci->get_screen_transform().affine_inverse();
-				ci->_edit_set_position(ci->_edit_get_position() + parent_xform_inv.basis_xform(new_pos - previous_pos));
+				ci->edit_set_position(ci->edit_get_position() + parent_xform_inv.basis_xform(new_pos - previous_pos));
 			}
 			return true;
 		}
@@ -986,7 +986,7 @@ bool CanvasItemManipulator::_gui_input_move(const Ref<InputEvent> &p_event) {
 			if (drag_selection.size() == 1) {
 				CanvasItem *ci = Object::cast_to<CanvasItem>(drag_selection.front());
 				Transform2D xform = ci->get_global_transform_with_canvas() * ci->get_transform().affine_inverse();
-				previous_pos = xform.xform(ci->_edit_get_position());
+				previous_pos = xform.xform(ci->edit_get_position());
 			} else {
 				previous_pos = _encompass_selection_rect(drag_selection).position;
 			}
@@ -1010,7 +1010,7 @@ bool CanvasItemManipulator::_gui_input_move(const Ref<InputEvent> &p_event) {
 			for (const Variant &var : drag_selection) {
 				CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 				Transform2D xform = ci->get_global_transform_with_canvas().affine_inverse() * ci->get_transform();
-				ci->_edit_set_position(ci->_edit_get_position() + xform.xform(new_pos) - xform.xform(previous_pos));
+				ci->edit_set_position(ci->edit_get_position() + xform.xform(new_pos) - xform.xform(previous_pos));
 			}
 		}
 		return true;
@@ -1435,13 +1435,13 @@ Rect2 CanvasItemManipulator::_encompass_selection_rect(const Array &p_selected) 
 
 	// Handles the first element.
 	CanvasItem *ci = Object::cast_to<CanvasItem>(p_selected.front());
-	Rect2 rect = Rect2(ci->get_global_transform_with_canvas().xform(ci->_edit_get_rect().get_center()), Size2());
+	Rect2 rect = Rect2(ci->get_global_transform_with_canvas().xform(ci->edit_get_rect().get_center()), Size2());
 
 	// Expand with the other ones.
 	for (const Variant &var : p_selected) {
 		CanvasItem *ci2 = Object::cast_to<CanvasItem>(var);
 		Transform2D xform = ci2->get_global_transform_with_canvas();
-		Rect2 current_rect = ci2->_edit_get_rect();
+		Rect2 current_rect = ci2->edit_get_rect();
 
 		rect.expand_to(xform.xform(current_rect.position));
 		rect.expand_to(xform.xform(current_rect.position + Vector2(current_rect.size.x, 0)));
@@ -1557,9 +1557,9 @@ void CanvasItemManipulator::_snap_other_nodes(
 	if (ci && !exception) {
 		Transform2D ci_transform = ci->get_screen_transform();
 		if (Math::fmod(ci_transform.get_rotation() - p_transform_to_snap.get_rotation(), (real_t)360.0) == 0.0) {
-			if (ci->_edit_use_rect()) {
-				Point2 begin = ci_transform.xform(ci->_edit_get_rect().get_position());
-				Point2 end = ci_transform.xform(ci->_edit_get_rect().get_position() + ci->_edit_get_rect().get_size());
+			if (ci->edit_use_rect()) {
+				Point2 begin = ci_transform.xform(ci->edit_get_rect().get_position());
+				Point2 end = ci_transform.xform(ci->edit_get_rect().get_position() + ci->edit_get_rect().get_size());
 
 				_snap_if_closer_point(p_value, r_current_snap, r_current_snap_target, begin, p_snap_target, ci_transform.get_rotation());
 				_snap_if_closer_point(p_value, r_current_snap, r_current_snap_target, end, p_snap_target, ci_transform.get_rotation());
@@ -1596,9 +1596,9 @@ Point2 CanvasItemManipulator::snap_point(Point2 p_target, unsigned int p_modes, 
 				_snap_if_closer_point(p_target, output, snap_target, (begin + end) / 2.0, SNAP_TARGET_PARENT, rotation);
 				_snap_if_closer_point(p_target, output, snap_target, end, SNAP_TARGET_PARENT, rotation);
 			} else if (const CanvasItem *parent_ci = Object::cast_to<CanvasItem>(p_self_canvas_item->get_parent())) {
-				if (parent_ci->_edit_use_rect()) {
-					Point2 begin = p_self_canvas_item->get_transform().affine_inverse().xform(parent_ci->_edit_get_rect().get_position());
-					Point2 end = p_self_canvas_item->get_transform().affine_inverse().xform(parent_ci->_edit_get_rect().get_position() + parent_ci->_edit_get_rect().get_size());
+				if (parent_ci->edit_use_rect()) {
+					Point2 begin = p_self_canvas_item->get_transform().affine_inverse().xform(parent_ci->edit_get_rect().get_position());
+					Point2 end = p_self_canvas_item->get_transform().affine_inverse().xform(parent_ci->edit_get_rect().get_position() + parent_ci->edit_get_rect().get_size());
 					_snap_if_closer_point(p_target, output, snap_target, begin, SNAP_TARGET_PARENT, rotation);
 					_snap_if_closer_point(p_target, output, snap_target, (begin + end) / 2.0, SNAP_TARGET_PARENT, rotation);
 					_snap_if_closer_point(p_target, output, snap_target, end, SNAP_TARGET_PARENT, rotation);
@@ -1621,9 +1621,9 @@ Point2 CanvasItemManipulator::snap_point(Point2 p_target, unsigned int p_modes, 
 
 		// Self sides.
 		if ((is_snap_active && (snap_mode & SNAP_NODE_SIDES) && (p_modes & SNAP_NODE_SIDES)) || (p_forced_modes & SNAP_NODE_SIDES)) {
-			if (p_self_canvas_item->_edit_use_rect()) {
-				Point2 begin = p_self_canvas_item->get_screen_transform().xform(p_self_canvas_item->_edit_get_rect().get_position());
-				Point2 end = p_self_canvas_item->get_screen_transform().xform(p_self_canvas_item->_edit_get_rect().get_position() + p_self_canvas_item->_edit_get_rect().get_size());
+			if (p_self_canvas_item->edit_use_rect()) {
+				Point2 begin = p_self_canvas_item->get_screen_transform().xform(p_self_canvas_item->edit_get_rect().get_position());
+				Point2 end = p_self_canvas_item->get_screen_transform().xform(p_self_canvas_item->edit_get_rect().get_position() + p_self_canvas_item->edit_get_rect().get_size());
 				_snap_if_closer_point(p_target, output, snap_target, begin, SNAP_TARGET_SELF, rotation);
 				_snap_if_closer_point(p_target, output, snap_target, end, SNAP_TARGET_SELF, rotation);
 			}
@@ -1631,8 +1631,8 @@ Point2 CanvasItemManipulator::snap_point(Point2 p_target, unsigned int p_modes, 
 
 		// Self center.
 		if ((is_snap_active && (snap_mode & SNAP_NODE_CENTER) && (p_modes & SNAP_NODE_CENTER)) || (p_forced_modes & SNAP_NODE_CENTER)) {
-			if (p_self_canvas_item->_edit_use_rect()) {
-				Point2 center = p_self_canvas_item->get_screen_transform().xform(p_self_canvas_item->_edit_get_rect().get_center());
+			if (p_self_canvas_item->edit_use_rect()) {
+				Point2 center = p_self_canvas_item->get_screen_transform().xform(p_self_canvas_item->edit_get_rect().get_center());
 				_snap_if_closer_point(p_target, output, snap_target, center, SNAP_TARGET_SELF, rotation);
 			} else {
 				Point2 position = p_self_canvas_item->get_screen_transform().xform(Point2());
@@ -1716,8 +1716,8 @@ void CanvasItemManipulator::commit_drag() {
 						drag_selection,
 						vformat(RTR("Set CanvasItem \"%s\" Pivot Offset to (%d, %d)"),
 								ci->get_name(),
-								ci->_edit_get_pivot().x,
-								ci->_edit_get_pivot().y),
+								ci->edit_get_pivot().x,
+								ci->edit_get_pivot().y),
 						false);
 			} break;
 
@@ -1733,7 +1733,7 @@ void CanvasItemManipulator::commit_drag() {
 							drag_selection,
 							vformat(RTR("Rotate CanvasItem \"%s\" to %d degrees"),
 									ci->get_name(),
-									Math::rad_to_deg(ci->_edit_get_rotation())),
+									Math::rad_to_deg(ci->edit_get_rotation())),
 							true);
 				}
 			} break;
@@ -1770,8 +1770,8 @@ void CanvasItemManipulator::commit_drag() {
 							drag_selection,
 							vformat(RTR("Scale Node2D \"%s\" to (%s, %s)"),
 									ci->get_name(),
-									Math::snapped(ci->_edit_get_scale().x, 0.01),
-									Math::snapped(ci->_edit_get_scale().y, 0.01)),
+									Math::snapped(ci->edit_get_scale().x, 0.01),
+									Math::snapped(ci->edit_get_scale().y, 0.01)),
 							true);
 				} else {
 					// Extends from Control.
@@ -1780,8 +1780,8 @@ void CanvasItemManipulator::commit_drag() {
 							vformat(
 									RTR("Resize Control \"%s\" to (%d, %d)"),
 									ci->get_name(),
-									ci->_edit_get_rect().size.x,
-									ci->_edit_get_rect().size.y),
+									ci->edit_get_rect().size.x,
+									ci->edit_get_rect().size.y),
 							true);
 				}
 
@@ -1803,8 +1803,8 @@ void CanvasItemManipulator::commit_drag() {
 							drag_selection,
 							vformat(RTR("Scale CanvasItem \"%s\" to (%s, %s)"),
 									ci->get_name(),
-									Math::snapped(ci->_edit_get_scale().x, 0.01),
-									Math::snapped(ci->_edit_get_scale().y, 0.01)),
+									Math::snapped(ci->edit_get_scale().x, 0.01),
+									Math::snapped(ci->edit_get_scale().y, 0.01)),
 							true);
 				}
 			} break;
@@ -1826,8 +1826,8 @@ void CanvasItemManipulator::commit_drag() {
 								vformat(
 										RTR("Move CanvasItem \"%s\" to (%d, %d)"),
 										ci->get_name(),
-										ci->_edit_get_position().x,
-										ci->_edit_get_position().y),
+										ci->edit_get_position().x,
+										ci->edit_get_position().y),
 								true);
 					}
 				}
@@ -1853,8 +1853,8 @@ void CanvasItemManipulator::commit_drag() {
 							drag_selection,
 							vformat(RTR("Move CanvasItem \"%s\" to (%d, %d)"),
 									ci->get_name(),
-									ci->_edit_get_position().x,
-									ci->_edit_get_position().y),
+									ci->edit_get_position().x,
+									ci->edit_get_position().y),
 							true);
 				}
 			} break;
@@ -1886,7 +1886,7 @@ void CanvasItemManipulator::center_temp_pivot_on_selection() {
 		for (const Variant &var : selection) {
 			const CanvasItem *ci = Object::cast_to<CanvasItem>(var);
 			Transform2D xform = ci->get_screen_transform() * ci->get_transform().affine_inverse();
-			center += xform.xform(ci->_edit_get_position());
+			center += xform.xform(ci->edit_get_position());
 		}
 		temp_pivot = center / selection.size();
 	}
@@ -2144,7 +2144,7 @@ void CanvasItemManipulator::find_canvas_items_at_pos(const Point2 &p_pos, Node *
 
 	xform = (xform * ci->get_transform()).affine_inverse();
 	const real_t local_grab_distance = xform.basis_xform(Vector2(grab_distance, 0)).length() / zoom;
-	if (ci->_edit_is_selected_on_click(xform.xform(p_pos), local_grab_distance)) {
+	if (ci->edit_is_selected_on_click(xform.xform(p_pos), local_grab_distance)) {
 		DebuggerHelpers::SelectResult res;
 		res.item = ci;
 		res.order = ci->get_effective_z_index() + ci->get_canvas_layer();
@@ -2231,8 +2231,8 @@ void CanvasItemManipulator::find_canvas_items_in_rect(const Rect2 &p_rect, Node 
 	xform *= ci->get_transform();
 
 	bool selected = false;
-	if (ci->_edit_use_rect()) {
-		Rect2 ci_rect = xform.xform(ci->_edit_get_rect());
+	if (ci->edit_use_rect()) {
+		Rect2 ci_rect = xform.xform(ci->edit_get_rect());
 		if (p_rect.has_point(ci_rect.position) &&
 				p_rect.has_point(ci_rect.position + Vector2(ci_rect.size.x, 0)) &&
 				p_rect.has_point(ci_rect.position + Vector2(ci_rect.size.x, ci_rect.size.y)) &&
