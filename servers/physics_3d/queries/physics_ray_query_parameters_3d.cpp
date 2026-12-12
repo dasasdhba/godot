@@ -32,6 +32,7 @@
 
 #include "core/object/class_db.h"
 #include "core/variant/typed_array.h"
+#include "scene/3d/node_3d.h"
 
 void PhysicsRayQueryParameters3D::set_exclude(const TypedArray<RID> &p_exclude) {
 	parameters.exclude.clear();
@@ -60,7 +61,19 @@ Ref<PhysicsRayQueryParameters3D> PhysicsRayQueryParameters3D::create(Vector3 p_f
 	return params;
 }
 
+void PhysicsRayQueryParameters3D::set_node_3d(Node3D *p_node_3d) {
+	parameters.node_3d_id = p_node_3d ? p_node_3d->get_instance_id() : ObjectID();
+}
+
+Node3D *PhysicsRayQueryParameters3D::get_node_3d() const {
+	return Object::cast_to<Node3D>(ObjectDB::get_instance(parameters.node_3d_id));
+}
+
 void PhysicsRayQueryParameters3D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_node_3d", "node_3d"), &PhysicsRayQueryParameters3D::set_node_3d);
+	ClassDB::bind_method(D_METHOD("get_node_3d"), &PhysicsRayQueryParameters3D::get_node_3d);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "node_3d", PROPERTY_HINT_NODE_TYPE, "Node3D"), "set_node_3d", "get_node_3d");
+
 	ClassDB::bind_static_method("PhysicsRayQueryParameters3D", D_METHOD("create", "from", "to", "collision_mask", "exclude"), &PhysicsRayQueryParameters3D::create, DEFVAL(UINT32_MAX), DEFVAL(TypedArray<RID>()));
 
 	ClassDB::bind_method(D_METHOD("set_from", "from"), &PhysicsRayQueryParameters3D::set_from);

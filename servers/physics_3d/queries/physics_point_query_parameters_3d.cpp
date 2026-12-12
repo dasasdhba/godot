@@ -32,6 +32,7 @@
 
 #include "core/object/class_db.h"
 #include "core/variant/typed_array.h"
+#include "scene/3d/node_3d.h"
 
 void PhysicsPointQueryParameters3D::set_exclude(const TypedArray<RID> &p_exclude) {
 	parameters.exclude.clear();
@@ -50,7 +51,19 @@ TypedArray<RID> PhysicsPointQueryParameters3D::get_exclude() const {
 	return ret;
 }
 
+void PhysicsPointQueryParameters3D::set_node_3d(Node3D *p_node_3d) {
+	parameters.node_3d_id = p_node_3d ? p_node_3d->get_instance_id() : ObjectID();
+}
+
+Node3D *PhysicsPointQueryParameters3D::get_node_3d() const {
+	return Object::cast_to<Node3D>(ObjectDB::get_instance(parameters.node_3d_id));
+}
+
 void PhysicsPointQueryParameters3D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_node_3d", "node_3d"), &PhysicsPointQueryParameters3D::set_node_3d);
+	ClassDB::bind_method(D_METHOD("get_node_3d"), &PhysicsPointQueryParameters3D::get_node_3d);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "node_3d", PROPERTY_HINT_NODE_TYPE, "Node3D"), "set_node_3d", "get_node_3d");
+
 	ClassDB::bind_method(D_METHOD("set_position", "position"), &PhysicsPointQueryParameters3D::set_position);
 	ClassDB::bind_method(D_METHOD("get_position"), &PhysicsPointQueryParameters3D::get_position);
 

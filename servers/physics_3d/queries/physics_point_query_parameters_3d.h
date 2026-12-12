@@ -33,6 +33,8 @@
 #include "core/object/ref_counted.h"
 #include "servers/physics_3d/physics_server_3d_types.h"
 
+class Node3D;
+
 class PhysicsPointQueryParameters3D : public RefCounted {
 	GDCLASS(PhysicsPointQueryParameters3D, RefCounted);
 
@@ -43,6 +45,9 @@ protected:
 
 public:
 	const PS3DT::PointParameters &get_parameters() const { return parameters; }
+
+	void set_node_3d(Node3D *p_node_3d);
+	Node3D *get_node_3d() const;
 
 	void set_position(const Vector3 &p_position) { parameters.position = p_position; }
 	const Vector3 &get_position() const { return parameters.position; }

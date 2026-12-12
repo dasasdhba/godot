@@ -78,6 +78,7 @@ public:
 
 	virtual PS2DE::ShapeType shape_get_type(RID p_shape) const = 0;
 	virtual Variant shape_get_data(RID p_shape) const = 0;
+	virtual bool shape_is_one_way_collision_allowed(RID p_shape) const = 0;
 	virtual real_t shape_get_custom_solver_bias(RID p_shape) const = 0;
 
 	//these work well, but should be used from the main thread only
@@ -169,6 +170,9 @@ public:
 
 	virtual void body_set_shape_disabled(RID p_body, int p_shape, bool p_disabled) = 0;
 	virtual void body_set_shape_as_one_way_collision(RID p_body, int p_shape, bool p_enabled, real_t p_margin = 0, const Vector2 &p_direction = Vector2(0, 1)) = 0;
+	virtual Vector2 body_get_shape_one_way_collision_direction(RID p_body, int p_shape_idx) const = 0;
+	virtual real_t body_get_shape_one_way_collision_margin(RID p_body, int p_shape_idx) const = 0;
+	virtual bool body_is_shape_set_as_one_way_collision(RID p_body, int p_shape_idx) const = 0;
 
 	virtual void body_remove_shape(RID p_body, int p_shape_idx) = 0;
 	virtual void body_clear_shapes(RID p_body) = 0;

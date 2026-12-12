@@ -35,6 +35,8 @@
 
 class Resource;
 
+class Node3D;
+
 class PhysicsShapeQueryParameters3D : public RefCounted {
 	GDCLASS(PhysicsShapeQueryParameters3D, RefCounted);
 
@@ -47,6 +49,9 @@ protected:
 
 public:
 	const PS3DT::ShapeParameters &get_parameters() const { return parameters; }
+
+	void set_node_3d(Node3D *p_node_3d);
+	Node3D *get_node_3d() const;
 
 	void set_shape(const Ref<Resource> &p_shape_ref);
 	Ref<Resource> get_shape() const;

@@ -47,6 +47,8 @@ struct RayParameters {
 	bool collide_with_areas = false;
 
 	bool hit_from_inside = false;
+
+	ObjectID canvas_item_id;
 };
 
 GODOT_PUSH_IGNORE_DEPRECATION() // For implicit constructors etc.
@@ -107,6 +109,8 @@ struct PointParameters {
 	bool collide_with_areas = false;
 
 	bool pick_point = false;
+
+	ObjectID canvas_item_id;
 };
 
 struct ShapeParameters {
@@ -119,6 +123,8 @@ struct ShapeParameters {
 
 	bool collide_with_bodies = true;
 	bool collide_with_areas = false;
+
+	ObjectID canvas_item_id;
 };
 
 struct ShapeRestInfo {

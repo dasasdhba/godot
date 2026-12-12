@@ -33,6 +33,7 @@
 #include "core/io/resource.h"
 #include "core/object/class_db.h"
 #include "core/variant/typed_array.h"
+#include "scene/main/canvas_item.h"
 
 Ref<Resource> PhysicsShapeQueryParameters2D::get_shape() const {
 	return shape_ref;
@@ -68,7 +69,19 @@ TypedArray<RID> PhysicsShapeQueryParameters2D::get_exclude() const {
 	return ret;
 }
 
+void PhysicsShapeQueryParameters2D::set_canvas_item(CanvasItem *p_canvas_item) {
+	parameters.canvas_item_id = p_canvas_item ? p_canvas_item->get_instance_id() : ObjectID();
+}
+
+CanvasItem *PhysicsShapeQueryParameters2D::get_canvas_item() const {
+	return Object::cast_to<CanvasItem>(ObjectDB::get_instance(parameters.canvas_item_id));
+}
+
 void PhysicsShapeQueryParameters2D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_canvas_item", "canvas_item"), &PhysicsShapeQueryParameters2D::set_canvas_item);
+	ClassDB::bind_method(D_METHOD("get_canvas_item"), &PhysicsShapeQueryParameters2D::get_canvas_item);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "canvas_item", PROPERTY_HINT_NODE_TYPE, "CanvasItem"), "set_canvas_item", "get_canvas_item");
+
 	ClassDB::bind_method(D_METHOD("set_shape", "shape"), &PhysicsShapeQueryParameters2D::set_shape);
 	ClassDB::bind_method(D_METHOD("get_shape"), &PhysicsShapeQueryParameters2D::get_shape);
 

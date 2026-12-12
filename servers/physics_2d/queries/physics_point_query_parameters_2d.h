@@ -33,6 +33,8 @@
 #include "core/object/ref_counted.h"
 #include "servers/physics_2d/physics_server_2d_types.h"
 
+class CanvasItem;
+
 class PhysicsPointQueryParameters2D : public RefCounted {
 	GDCLASS(PhysicsPointQueryParameters2D, RefCounted);
 
@@ -43,6 +45,9 @@ protected:
 
 public:
 	const PS2DT::PointParameters &get_parameters() const { return parameters; }
+
+	void set_canvas_item(CanvasItem *p_canvas_item);
+	CanvasItem *get_canvas_item() const;
 
 	void set_position(const Vector2 &p_position) { parameters.position = p_position; }
 	const Vector2 &get_position() const { return parameters.position; }

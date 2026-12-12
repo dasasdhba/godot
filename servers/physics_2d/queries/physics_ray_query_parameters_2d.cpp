@@ -32,6 +32,7 @@
 
 #include "core/object/class_db.h"
 #include "core/variant/typed_array.h"
+#include "scene/main/canvas_item.h"
 
 Ref<PhysicsRayQueryParameters2D> PhysicsRayQueryParameters2D::create(Vector2 p_from, Vector2 p_to, uint32_t p_mask, const TypedArray<RID> &p_exclude) {
 	Ref<PhysicsRayQueryParameters2D> params;
@@ -60,7 +61,19 @@ TypedArray<RID> PhysicsRayQueryParameters2D::get_exclude() const {
 	return ret;
 }
 
+void PhysicsRayQueryParameters2D::set_canvas_item(CanvasItem *p_canvas_item) {
+	parameters.canvas_item_id = p_canvas_item ? p_canvas_item->get_instance_id() : ObjectID();
+}
+
+CanvasItem *PhysicsRayQueryParameters2D::get_canvas_item() const {
+	return Object::cast_to<CanvasItem>(ObjectDB::get_instance(parameters.canvas_item_id));
+}
+
 void PhysicsRayQueryParameters2D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_canvas_item", "canvas_item"), &PhysicsRayQueryParameters2D::set_canvas_item);
+	ClassDB::bind_method(D_METHOD("get_canvas_item"), &PhysicsRayQueryParameters2D::get_canvas_item);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "canvas_item", PROPERTY_HINT_NODE_TYPE, "CanvasItem"), "set_canvas_item", "get_canvas_item");
+
 	ClassDB::bind_static_method("PhysicsRayQueryParameters2D", D_METHOD("create", "from", "to", "collision_mask", "exclude"), &PhysicsRayQueryParameters2D::create, DEFVAL(UINT32_MAX), DEFVAL(TypedArray<RID>()));
 
 	ClassDB::bind_method(D_METHOD("set_from", "from"), &PhysicsRayQueryParameters2D::set_from);

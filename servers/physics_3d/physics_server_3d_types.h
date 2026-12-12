@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/math/transform_3d_derivation.h"
 #include "core/math/vector3.h"
 #include "core/object/object.h"
 #include "core/templates/hash_set.h"
@@ -50,6 +51,8 @@ struct RayParameters {
 	bool hit_back_faces = true;
 
 	bool pick_ray = false;
+
+	ObjectID node_3d_id;
 };
 
 GODOT_PUSH_IGNORE_DEPRECATION() // For implicit constructors etc.
@@ -108,6 +111,8 @@ struct PointParameters {
 
 	bool collide_with_bodies = true;
 	bool collide_with_areas = false;
+
+	ObjectID node_3d_id;
 };
 
 struct ShapeParameters {
@@ -120,6 +125,13 @@ struct ShapeParameters {
 
 	bool collide_with_bodies = true;
 	bool collide_with_areas = false;
+
+	ObjectID node_3d_id;
+
+	Transform3D get_transform_at_fraction(real_t p_fraction, const GlobalTransformDerivation3D &p_derivation) const {
+			return p_derivation.derive_transform(transform.translated(motion * p_fraction));
+		}
+	}
 };
 
 struct ShapeRestInfo {

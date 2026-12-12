@@ -83,6 +83,7 @@ void PhysicsServer2D::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("shape_get_type", "shape"), &PhysicsServer2D::shape_get_type);
 	ClassDB::bind_method(D_METHOD("shape_get_data", "shape"), &PhysicsServer2D::shape_get_data);
+	ClassDB::bind_method(D_METHOD("shape_is_one_way_collision_allowed", "shape"), &PhysicsServer2D::shape_is_one_way_collision_allowed);
 
 	ClassDB::bind_method(D_METHOD("space_create"), &PhysicsServer2D::space_create);
 	ClassDB::bind_method(D_METHOD("space_set_active", "space", "active"), &PhysicsServer2D::space_set_active);
@@ -150,6 +151,9 @@ void PhysicsServer2D::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("body_set_shape_disabled", "body", "shape_idx", "disabled"), &PhysicsServer2D::body_set_shape_disabled);
 	ClassDB::bind_method(D_METHOD("body_set_shape_as_one_way_collision", "body", "shape_idx", "enable", "margin", "direction"), &PhysicsServer2D::body_set_shape_as_one_way_collision, Vector2(0, 1));
+	ClassDB::bind_method(D_METHOD("body_get_shape_one_way_collision_direction", "body", "shape_idx"), &PhysicsServer2D::body_get_shape_one_way_collision_direction);
+	ClassDB::bind_method(D_METHOD("body_get_shape_one_way_collision_margin", "body", "shape_idx"), &PhysicsServer2D::body_get_shape_one_way_collision_margin);
+	ClassDB::bind_method(D_METHOD("body_is_shape_set_as_one_way_collision", "body", "shape_idx"), &PhysicsServer2D::body_is_shape_set_as_one_way_collision);
 
 	ClassDB::bind_method(D_METHOD("body_attach_object_instance_id", "body", "id"), &PhysicsServer2D::body_attach_object_instance_id);
 	ClassDB::bind_method(D_METHOD("body_get_object_instance_id", "body"), &PhysicsServer2D::body_get_object_instance_id);

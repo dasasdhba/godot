@@ -36,6 +36,8 @@
 template <typename T>
 class TypedArray;
 
+class CanvasItem;
+
 class PhysicsRayQueryParameters2D : public RefCounted {
 	GDCLASS(PhysicsRayQueryParameters2D, RefCounted);
 
@@ -47,6 +49,9 @@ protected:
 public:
 	static Ref<PhysicsRayQueryParameters2D> create(Vector2 p_from, Vector2 p_to, uint32_t p_mask, const TypedArray<RID> &p_exclude);
 	const PS2DT::RayParameters &get_parameters() const { return parameters; }
+
+	void set_canvas_item(CanvasItem *p_canvas_item);
+	CanvasItem *get_canvas_item() const;
 
 	void set_from(const Vector2 &p_from) { parameters.from = p_from; }
 	const Vector2 &get_from() const { return parameters.from; }

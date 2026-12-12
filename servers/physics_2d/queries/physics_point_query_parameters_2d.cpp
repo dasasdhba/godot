@@ -32,6 +32,7 @@
 
 #include "core/object/class_db.h"
 #include "core/variant/typed_array.h"
+#include "scene/main/canvas_item.h"
 
 void PhysicsPointQueryParameters2D::set_exclude(const TypedArray<RID> &p_exclude) {
 	parameters.exclude.clear();
@@ -50,7 +51,19 @@ TypedArray<RID> PhysicsPointQueryParameters2D::get_exclude() const {
 	return ret;
 }
 
+void PhysicsPointQueryParameters2D::set_canvas_item(CanvasItem *p_canvas_item) {
+	parameters.canvas_item_id = p_canvas_item ? p_canvas_item->get_instance_id() : ObjectID();
+}
+
+CanvasItem *PhysicsPointQueryParameters2D::get_canvas_item() const {
+	return Object::cast_to<CanvasItem>(ObjectDB::get_instance(parameters.canvas_item_id));
+}
+
 void PhysicsPointQueryParameters2D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_canvas_item", "canvas_item"), &PhysicsPointQueryParameters2D::set_canvas_item);
+	ClassDB::bind_method(D_METHOD("get_canvas_item"), &PhysicsPointQueryParameters2D::get_canvas_item);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "canvas_item", PROPERTY_HINT_NODE_TYPE, "CanvasItem"), "set_canvas_item", "get_canvas_item");
+
 	ClassDB::bind_method(D_METHOD("set_position", "position"), &PhysicsPointQueryParameters2D::set_position);
 	ClassDB::bind_method(D_METHOD("get_position"), &PhysicsPointQueryParameters2D::get_position);
 

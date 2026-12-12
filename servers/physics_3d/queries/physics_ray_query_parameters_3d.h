@@ -33,6 +33,8 @@
 #include "core/object/ref_counted.h"
 #include "servers/physics_3d/physics_server_3d_types.h"
 
+class Node3D;
+
 class PhysicsRayQueryParameters3D : public RefCounted {
 	GDCLASS(PhysicsRayQueryParameters3D, RefCounted);
 
@@ -44,6 +46,9 @@ protected:
 public:
 	static Ref<PhysicsRayQueryParameters3D> create(Vector3 p_from, Vector3 p_to, uint32_t p_mask, const TypedArray<RID> &p_exclude);
 	const PS3DT::RayParameters &get_parameters() const { return parameters; }
+
+	void set_node_3d(Node3D *p_node_3d);
+	Node3D *get_node_3d() const;
 
 	void set_from(const Vector3 &p_from) { parameters.from = p_from; }
 	const Vector3 &get_from() const { return parameters.from; }

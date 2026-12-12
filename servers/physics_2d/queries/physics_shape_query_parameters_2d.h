@@ -37,6 +37,8 @@ class Resource;
 template <typename T>
 class Ref;
 
+class CanvasItem;
+
 class PhysicsShapeQueryParameters2D : public RefCounted {
 	GDCLASS(PhysicsShapeQueryParameters2D, RefCounted);
 
@@ -49,6 +51,9 @@ protected:
 
 public:
 	const PS2DT::ShapeParameters &get_parameters() const { return parameters; }
+
+	void set_canvas_item(CanvasItem *p_canvas_item);
+	CanvasItem *get_canvas_item() const;
 
 	void set_shape(const Ref<Resource> &p_shape_ref);
 	Ref<Resource> get_shape() const;
