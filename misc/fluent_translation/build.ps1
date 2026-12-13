@@ -24,16 +24,29 @@ try {
     $addon = Join-Path $PSScriptRoot "demo/addons/godot-fluent-translation"
     New-Item -ItemType Directory -Force -Path $addon | Out-Null
     Copy-Item -LiteralPath (Join-Path $targetDirectory "release/godot_fluent_translation.dll") -Destination $addon
-    if ($ProjectDir) {
-        $destination = Join-Path (Resolve-Path -LiteralPath $ProjectDir).Path "addons/godot-fluent-translation"
-        New-Item -ItemType Directory -Force -Path $destination | Out-Null
-        Copy-Item -Path (Join-Path $addon "*") -Destination $destination -Force
-    }
 } finally { Pop-Location }
-& $godotRunner --headless --path (Join-Path $PSScriptRoot "demo") --editor --import
+# Project translations load before the editor first scans for GDExtensions.
+# Seed only the bundled demo's cache so its FTL loader is available at startup.
+$demo = Join-Path $PSScriptRoot "demo"
+$cache = Join-Path $demo ".godot"
+New-Item -ItemType Directory -Force -Path $cache | Out-Null
+$extensionList = Join-Path $cache "extension_list.cfg"
+$fluent = "res://addons/godot-fluent-translation/godot-fluent-translation.gdextension"
+$extensions = @(if (Test-Path -LiteralPath $extensionList) { Get-Content -LiteralPath $extensionList })
+if ($extensions -cnotcontains $fluent) {
+    [System.IO.File]::WriteAllLines($extensionList, [string[]]($extensions + $fluent), [System.Text.UTF8Encoding]::new($false))
+}
+
+& $godotRunner --headless --path $demo --editor --import
 if ($LASTEXITCODE -ne 0) { throw "Demo import failed." }
-$verification = & $godotRunner --headless --path (Join-Path $PSScriptRoot "demo") --script res://verify.gd --quit-after 300 2>&1
+$verification = & $godotRunner --headless --path $demo --script res://verify.gd --quit-after 300 2>&1
 $verification | Write-Output
 if ($LASTEXITCODE -ne 0 -or ($verification -join "`n") -notmatch 'FLUENT VERIFICATION: PASS') {
     throw "Fluent verification failed."
+}
+
+if ($ProjectDir) {
+    $destination = Join-Path (Resolve-Path -LiteralPath $ProjectDir).Path "addons/godot-fluent-translation"
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    Copy-Item -Path (Join-Path $addon "*") -Destination $destination -Force
 }
