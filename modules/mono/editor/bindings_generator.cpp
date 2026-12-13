@@ -3215,7 +3215,7 @@ Error BindingsGenerator::_generate_cs_signal(const BindingsGenerator::TypeInterf
 		arguments_sig += iarg.name;
 
 		task_type_params += arg_cs_type;
-		task_returns += "(" + arg_cs_type + ")results[" + itos(index) + "]";
+		task_returns += "(" + arg_cs_type + ")" + (arg_type->is_enum ? "(long)" : "") + "results[" + itos(index) + "]";
 
 		index++;
 	}
