@@ -36,6 +36,7 @@
 #include "godot_physics_server_3d.h"
 
 #include "core/config/project_settings.h"
+#include "core/os/thread.h"
 
 #define TEST_MOTION_MARGIN_MIN_VALUE 0.0001
 #define TEST_MOTION_MIN_CONTACT_DEPTH_FACTOR 0.05
@@ -60,10 +61,21 @@ _FORCE_INLINE_ static bool _can_collide_with(GodotCollisionObject3D *p_object, u
 	return true;
 }
 
+void GodotPhysicsDirectSpaceState3D::_flush_pending_shapes_before_query() const {
+	// A shape's local transform changes immediately, but its broadphase proxy may still be stale.
+	// Only drain the server-wide queue when the main thread owns the space, outside callbacks.
+	GodotPhysicsServer3D *server = GodotPhysicsServer3D::godot_singleton;
+	if (!Thread::is_main_thread() || (server->using_threads && !server->doing_sync) || server->flushing_queries || space->locked) {
+		return;
+	}
+	server->_update_shapes();
+}
+
 int GodotPhysicsDirectSpaceState3D::intersect_point(const PS3DT::PointParameters &p_parameters, PS3DT::ShapeResult *r_results, int p_result_max) {
 	ERR_FAIL_COND_V(space->locked, false);
 	const GlobalTransformDerivation3D derivation = get_query_transform_derivation(p_parameters.node_3d_id);
 	const Vector3 position = derivation.derive_position(p_parameters.position);
+	_flush_pending_shapes_before_query();
 	int amount = space->broadphase->cull_point(position, space->intersection_query_results, GodotSpace3D::INTERSECTION_QUERY_MAX, space->intersection_query_subindex_results);
 	int cc = 0;
 
@@ -114,6 +126,7 @@ bool GodotPhysicsDirectSpaceState3D::intersect_ray(const PS3DT::RayParameters &p
 	end = derivation.derive_position(p_parameters.to);
 	normal = (end - begin).normalized();
 
+	_flush_pending_shapes_before_query();
 	int amount = space->broadphase->cull_segment(begin, end, space->intersection_query_results, GodotSpace3D::INTERSECTION_QUERY_MAX, space->intersection_query_subindex_results);
 
 	//todo, create another array that references results, compute AABBs and check closest point to ray origin, sort, and stop evaluating results when beyond first collision
@@ -212,6 +225,7 @@ int GodotPhysicsDirectSpaceState3D::intersect_shape(const PS3DT::ShapeParameters
 	const Transform3D transform = derivation.derive_transform(p_parameters.transform);
 	AABB aabb = transform.xform(shape->get_aabb());
 
+	_flush_pending_shapes_before_query();
 	int amount = space->broadphase->cull_aabb(aabb, space->intersection_query_results, GodotSpace3D::INTERSECTION_QUERY_MAX, space->intersection_query_subindex_results);
 
 	int cc = 0;
@@ -267,6 +281,7 @@ bool GodotPhysicsDirectSpaceState3D::cast_motion(const PS3DT::ShapeParameters &p
 	aabb = aabb.merge(derive_motion ? full_end.xform(shape->get_aabb()) : AABB(aabb.position + p_parameters.motion, aabb.size));
 	aabb = aabb.grow(p_parameters.margin);
 
+	_flush_pending_shapes_before_query();
 	int amount = space->broadphase->cull_aabb(aabb, space->intersection_query_results, GodotSpace3D::INTERSECTION_QUERY_MAX, space->intersection_query_subindex_results);
 
 	real_t best_safe = 1;
@@ -412,6 +427,7 @@ bool GodotPhysicsDirectSpaceState3D::collide_shape(const PS3DT::ShapeParameters 
 	AABB aabb = transform.xform(shape->get_aabb());
 	aabb = aabb.grow(p_parameters.margin);
 
+	_flush_pending_shapes_before_query();
 	int amount = space->broadphase->cull_aabb(aabb, space->intersection_query_results, GodotSpace3D::INTERSECTION_QUERY_MAX, space->intersection_query_subindex_results);
 
 	bool collided = false;
@@ -542,6 +558,7 @@ bool GodotPhysicsDirectSpaceState3D::rest_info(const PS3DT::ShapeParameters &p_p
 	AABB aabb = transform.xform(shape->get_aabb());
 	aabb = aabb.grow(margin);
 
+	_flush_pending_shapes_before_query();
 	int amount = space->broadphase->cull_aabb(aabb, space->intersection_query_results, GodotSpace3D::INTERSECTION_QUERY_MAX, space->intersection_query_subindex_results);
 
 	_RestCallbackData rcd;

@@ -42,6 +42,8 @@
 class GodotPhysicsDirectSpaceState3D : public PhysicsDirectSpaceState3D {
 	GDCLASS(GodotPhysicsDirectSpaceState3D, PhysicsDirectSpaceState3D);
 
+	void _flush_pending_shapes_before_query() const;
+
 public:
 	GodotSpace3D *space = nullptr;
 

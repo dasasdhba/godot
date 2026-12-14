@@ -41,6 +41,8 @@
 class GodotPhysicsDirectSpaceState2D : public PhysicsDirectSpaceState2D {
 	GDCLASS(GodotPhysicsDirectSpaceState2D, PhysicsDirectSpaceState2D);
 
+	void _flush_pending_shapes_before_query() const;
+
 public:
 	GodotSpace2D *space = nullptr;
 
