@@ -35,11 +35,47 @@
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "core/templates/local_vector.h"
+#include "scene/main/canvas_item.h"
 #include "scene/resources/packed_scene.h"
+
+#ifndef _3D_DISABLED
+#include "scene/3d/visual_instance_3d.h"
+#endif
 
 #ifdef TOOLS_ENABLED
 #include "editor/editor_node.h"
 #endif // TOOLS_ENABLED
+
+void PropertyUtils::append_instance_shader_overrides(const HashMap<StringName, Variant> &p_overrides, List<PropertyInfo> *p_list) {
+	// Store explicit overrides even if the current material no longer declares them.
+	// Match the renderer's deterministic order without synchronizing its command queue.
+	if (p_overrides.is_empty()) {
+		return;
+	}
+	LocalVector<StringName> names;
+	names.reserve(p_overrides.size());
+	for (const KeyValue<StringName, Variant> &entry : p_overrides) {
+		names.push_back(entry.key);
+	}
+	names.sort_custom<StringName::AlphCompare>();
+	for (const StringName &name : names) {
+		p_list->push_back(PropertyInfo(p_overrides[name].get_type(), "instance_shader_parameters/" + name, PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE | PACKED_INSTANCE_SHADER_PARAMETER));
+	}
+}
+
+Variant PropertyUtils::get_instance_shader_override(const Node *p_node, const String &p_property) {
+	const StringName name = p_property.trim_prefix("instance_shader_parameters/");
+	const Variant *value = nullptr;
+	if (const CanvasItem *item = Object::cast_to<CanvasItem>(p_node)) {
+		value = item->instance_shader_parameters.getptr(name);
+	}
+#ifndef _3D_DISABLED
+	else if (const GeometryInstance3D *geometry = Object::cast_to<GeometryInstance3D>(p_node)) {
+		value = geometry->instance_shader_parameters.getptr(name);
+	}
+#endif
+	return value ? *value : p_node->get(p_property);
+}
 
 bool PropertyUtils::is_property_value_different(const Object *p_object, const Variant &p_a, const Variant &p_b) {
 	if (p_a.get_type() == Variant::FLOAT && p_b.get_type() == Variant::FLOAT) {

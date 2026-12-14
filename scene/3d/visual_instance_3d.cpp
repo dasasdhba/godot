@@ -36,6 +36,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, RenderingServer);
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "scene/main/scene_tree.h"
+#include "scene/property_utils.h"
 #include "scene/resources/material.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -353,6 +354,10 @@ bool GeometryInstance3D::_get(const StringName &p_name, Variant &r_ret) const {
 	}
 
 	return false;
+}
+
+void GeometryInstance3D::_get_packed_property_list(List<PropertyInfo> *p_list) const {
+	PropertyUtils::append_instance_shader_overrides(instance_shader_parameters, p_list);
 }
 
 void GeometryInstance3D::_get_property_list(List<PropertyInfo> *p_list) const {

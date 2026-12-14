@@ -41,6 +41,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, RenderingServer);
 #include "scene/main/canvas_layer.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
+#include "scene/property_utils.h"
 #include "scene/resources/atlas_texture.h"
 #include "scene/resources/dpi_texture.h"
 #include "scene/resources/font.h"
@@ -916,6 +917,10 @@ bool CanvasItem::_get(const StringName &p_name, Variant &r_ret) const {
 	}
 
 	return false;
+}
+
+void CanvasItem::_get_packed_property_list(List<PropertyInfo> *p_list) const {
+	PropertyUtils::append_instance_shader_overrides(instance_shader_parameters, p_list);
 }
 
 void CanvasItem::_get_property_list(List<PropertyInfo> *p_list) const {

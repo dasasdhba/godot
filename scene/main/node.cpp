@@ -52,6 +52,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, Engine);
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/main/window.h"
+#include "scene/property_utils.h"
 #include "scene/resources/packed_scene.h"
 #include "servers/display/accessibility_server.h"
 
@@ -2772,7 +2773,7 @@ bool Node::is_part_of_edited_scene() const {
 void Node::get_storable_properties(HashSet<StringName> &r_storable_properties) const {
 	ERR_THREAD_GUARD
 	List<PropertyInfo> property_list;
-	get_property_list(&property_list);
+	get_packed_property_list(&property_list);
 	for (const PropertyInfo &pi : property_list) {
 		if ((pi.usage & PROPERTY_USAGE_STORAGE)) {
 			r_storable_properties.insert(pi.name);
@@ -3108,10 +3109,15 @@ void Node::_duplicate_scripts(const Node *p_original, Node *p_copy, int p_flags)
 // of type Node that can be updated properly only if duplicated node tree is complete.
 void Node::_duplicate_properties(const Node *p_root, const Node *p_original, Node *p_copy, int p_flags) const {
 	List<PropertyInfo> props;
-	p_original->get_property_list(&props);
+	const bool copy_internal = p_flags & DUPLICATE_INTERNAL_STATE;
+	if (copy_internal) {
+		p_original->get_property_list(&props);
+	} else {
+		p_original->get_packed_property_list(&props);
+	}
 	const StringName &script_property_name = CoreStringName(script);
 	for (const PropertyInfo &E : props) {
-		if (!(p_flags & DUPLICATE_INTERNAL_STATE) && !(E.usage & PROPERTY_USAGE_STORAGE)) {
+		if (!copy_internal && !(E.usage & PROPERTY_USAGE_STORAGE)) {
 			continue;
 		}
 		const StringName name = E.name;
@@ -3120,7 +3126,7 @@ void Node::_duplicate_properties(const Node *p_root, const Node *p_original, Nod
 			continue;
 		}
 
-		Variant value = p_original->get(name);
+		Variant value = !copy_internal && (E.usage & PropertyUtils::PACKED_INSTANCE_SHADER_PARAMETER) ? PropertyUtils::get_instance_shader_override(p_original, E.name) : p_original->get(name);
 		// To keep classic behavior, because, in contrast, nowadays a resource would be duplicated.
 		if (value.get_type() != Variant::OBJECT) {
 			value = value.duplicate(true);

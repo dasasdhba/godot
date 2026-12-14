@@ -556,6 +556,14 @@ Variant Object::get_indexed(const Vector<StringName> &p_names, bool *r_valid) co
 }
 
 void Object::get_property_list(List<PropertyInfo> *p_list, bool p_reversed) const {
+	_get_property_list_impl(p_list, p_reversed, false);
+}
+
+void Object::get_packed_property_list(List<PropertyInfo> *p_list, bool p_reversed) const {
+	_get_property_list_impl(p_list, p_reversed, true);
+}
+
+void Object::_get_property_list_impl(List<PropertyInfo> *p_list, bool p_reversed, bool p_packed) const {
 	if (script_instance && p_reversed) {
 		script_instance->get_property_list(p_list);
 	}
@@ -595,7 +603,7 @@ void Object::get_property_list(List<PropertyInfo> *p_list, bool p_reversed) cons
 		}
 	}
 
-	_get_property_listv(p_list, p_reversed);
+	_get_property_listv(p_list, p_reversed, p_packed);
 
 	const uint32_t base_script_usage = is_class(Script::get_class_static()) ? PROPERTY_USAGE_NO_EDITOR : PROPERTY_USAGE_DEFAULT;
 	p_list->push_back(PropertyInfo(Variant::OBJECT, "script", PROPERTY_HINT_RESOURCE_TYPE, Script::get_class_static(), base_script_usage | PROPERTY_USAGE_INTERNAL | PROPERTY_USAGE_NEVER_DUPLICATE));

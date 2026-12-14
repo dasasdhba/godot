@@ -33,7 +33,14 @@
 TEST_FORCE_LINK(test_packed_scene)
 
 #include "core/object/callable_mp.h"
+#include "scene/gui/label.h"
+#include "scene/property_utils.h"
 #include "scene/resources/packed_scene.h"
+#include "servers/rendering/rendering_server.h"
+
+#ifndef _3D_DISABLED
+#include "scene/3d/mesh_instance_3d.h"
+#endif
 
 namespace TestPackedScene {
 
@@ -281,5 +288,65 @@ TEST_CASE("[PackedScene] Recreate State") {
 
 	memdelete(scene);
 }
+
+TEST_CASE("[SceneTree][PackedScene] Pack and duplicate use CPU instance shader overrides without changing reflection") {
+	Label *source = memnew(Label);
+	const StringName gain = SNAME("gain");
+	const StringName path = SNAME("instance_shader_parameters/gain");
+	source->set_instance_shader_parameter(gain, 0.5);
+	source->add_theme_color_override(SNAME("font_color"), Color(1, 0, 0));
+	source->set_meta(SNAME("test_key"), 42);
+
+	// No material declares gain. Only packed enumeration should include this pending override.
+	List<PropertyInfo> reflected;
+	source->get_property_list(&reflected);
+	for (const PropertyInfo &property : reflected) {
+		CHECK_EQ(property.usage & PropertyUtils::PACKED_INSTANCE_SHADER_PARAMETER, 0u);
+		CHECK(property.name != String(path));
+	}
+
+	HashSet<StringName> storable;
+	source->get_storable_properties(storable);
+	CHECK(storable.has(path));
+
+	// Bypass the node to distinguish the normal getter from the value used for storage.
+	RS::get_singleton()->canvas_item_set_instance_shader_parameter(source->get_canvas_item(), gain, 0.875);
+	CHECK_EQ(double(source->get(path)), 0.875);
+
+	PackedScene packed;
+	REQUIRE_EQ(packed.pack(source), OK);
+	Node *restored = packed.instantiate();
+	Node *copy = source->duplicate();
+	for (Node *node : { restored, copy }) {
+		REQUIRE(node != nullptr);
+		CHECK_EQ(double(node->get(path)), 0.5);
+		CHECK_EQ(int(node->get_meta(SNAME("test_key"))), 42);
+		// Control's own dynamic properties must still be enumerated after CanvasItem's.
+		CHECK_EQ(Color(node->get(SNAME("theme_override_colors/font_color"))), Color(1, 0, 0));
+		memdelete(node);
+	}
+
+	source->set_instance_shader_parameter(gain, Variant());
+	storable.clear();
+	source->get_storable_properties(storable);
+	CHECK_FALSE(storable.has(path));
+	memdelete(source);
+}
+
+#ifndef _3D_DISABLED
+TEST_CASE("[SceneTree][PackedScene] Geometry instance overrides survive packing before material assignment") {
+	MeshInstance3D *source = memnew(MeshInstance3D);
+	source->set_instance_shader_parameter(SNAME("gain"), 0.5);
+	RS::get_singleton()->instance_geometry_set_shader_parameter(source->get_instance(), SNAME("gain"), 0.875);
+
+	PackedScene packed;
+	REQUIRE_EQ(packed.pack(source), OK);
+	Node *restored = packed.instantiate();
+	REQUIRE(restored != nullptr);
+	CHECK_EQ(double(restored->get(SNAME("instance_shader_parameters/gain"))), 0.5);
+	memdelete(restored);
+	memdelete(source);
+}
+#endif
 
 } // namespace TestPackedScene

@@ -35,6 +35,11 @@
 
 class PropertyUtils {
 public:
+	// Internal PropertyInfo::usage bit, never emitted by normal reflection or saved to disk.
+	static constexpr uint32_t PACKED_INSTANCE_SHADER_PARAMETER = 1u << 30;
+	static void append_instance_shader_overrides(const HashMap<StringName, Variant> &p_overrides, List<PropertyInfo> *p_list);
+	static Variant get_instance_shader_override(const Node *p_node, const String &p_property);
+
 	static bool is_property_value_different(const Object *p_object, const Variant &p_a, const Variant &p_b);
 	// Gets the most pure default value, the one that would be set when the node has just been instantiated
 	static Variant get_property_default_value(const Object *p_object, const StringName &p_property, bool *r_is_valid = nullptr, const Vector<SceneState::PackState> *p_states_stack_cache = nullptr, bool p_update_exports = false, const Node *p_owner = nullptr, bool *r_is_class_default = nullptr);
