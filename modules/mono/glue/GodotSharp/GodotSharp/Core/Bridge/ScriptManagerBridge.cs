@@ -343,6 +343,9 @@ namespace Godot.Bridge
             if (string.IsNullOrEmpty(assemblyDir) || !Directory.Exists(assemblyDir))
                 return;
 
+            if (AlcReloadCfg.IsAlcReloadingEnabled)
+                RecordAssemblyTime(mainAssembly, effectivePath);
+
             bool canUpdateAssemblyList = TryGetProjectCsProjPath(mainAssemblyName, out string? csprojPath);
             List<string> assemblyNames;
             if (canUpdateAssemblyList)
@@ -389,6 +392,9 @@ namespace Godot.Bridge
 
                 if (hasScriptsAttr == null)
                     continue;
+
+                if (AlcReloadCfg.IsAlcReloadingEnabled)
+                    RecordAssemblyTime(depAssembly, Path.Combine(assemblyDir, assemblyName + ".dll"));
 
                 LookupScriptsInAssembly(depAssembly, externalScriptTypes);
                 loadedScriptAssemblies.Add(depAssembly.GetName().Name ?? assemblyName);
@@ -642,6 +648,24 @@ namespace Godot.Bridge
                 assemblyName == "GodotSharp" ||
                 assemblyName == "GodotSharpEditor" ||
                 assemblyName == "GodotPlugins";
+        }
+
+        // Capture the timestamp at load time. A later external build can replace the file
+        // while the editor still uses the old assembly. Never keep the collectible assembly alive.
+        private sealed record AssemblyTime(DateTime LastWriteTime);
+        private static readonly ConditionalWeakTable<Assembly, AssemblyTime> _assemblyTimes = new();
+
+        private static void RecordAssemblyTime(Assembly assembly, string path)
+        {
+            if (File.Exists(path))
+                _assemblyTimes.GetValue(assembly, _ => new AssemblyTime(File.GetLastWriteTime(path)));
+        }
+
+        public static DateTime GetScriptAssemblyTime(string scriptPath)
+        {
+            return _pathTypeBiMap.TryGetScriptType(scriptPath, out Type? type) &&
+                _assemblyTimes.TryGetValue(type.Assembly, out AssemblyTime? time)
+                ? time.LastWriteTime : DateTime.MinValue;
         }
 
         public static string? GetSourceFilePath(string scriptPath)

@@ -60,7 +60,10 @@ namespace GodotTools.Inspector
                     }
                 }
 
-                if (File.GetLastWriteTime(scriptPath) > BuildManager.LastValidBuildDateTime)
+                // A manual reload can pick up a rebuilt dependency without a new project build stamp.
+                var sourceTime = File.GetLastWriteTime(scriptPath);
+                if (sourceTime > BuildManager.LastValidBuildDateTime &&
+                    sourceTime > Godot.Bridge.ScriptManagerBridge.GetScriptAssemblyTime(scriptPath))
                 {
                     AddCustomControl(new InspectorOutOfSyncWarning());
                     break;
